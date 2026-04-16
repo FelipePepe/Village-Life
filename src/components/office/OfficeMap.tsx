@@ -56,41 +56,61 @@ const FURNITURE: { emoji: string; x: number; y: number }[] = [
   { emoji: "🌿", x: 0, y: 8 }, { emoji: "🌿", x: 13, y: 1 },
 ];
 
+const MOBILE_SCALE = 0.65; // fixed scale for mobile scroll experience
+
 export function OfficeMap() {
   const agents = useOfficeStore((s) => s.agents);
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  const [isMobile, setIsMobile] = useState(false);
 
-  // Recalculate scale whenever container resizes
   useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const update = (e: MediaQueryListEvent | MediaQueryList) => setIsMobile(e.matches);
+    update(mq);
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  // Desktop: scale to fit container. Mobile: fixed scale + scroll.
+  useEffect(() => {
+    if (isMobile) { setScale(MOBILE_SCALE); return; }
     const el = containerRef.current;
     if (!el) return;
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       const s = Math.min(width / MAP_W, height / MAP_H, 1);
-      setScale(Math.max(s, 0.35)); // floor at 35%
+      setScale(Math.max(s, 0.5));
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [isMobile]);
+
+  const scaledW = MAP_W * scale;
+  const scaledH = MAP_H * scale;
 
   return (
-    // Outer container fills available space
-    <div ref={containerRef} className="w-full h-full flex items-center justify-center overflow-hidden">
-      {/* Scaled map wrapper — keeps map centered at any container size */}
-      <div
-        style={{
-          width: MAP_W,
-          height: MAP_H,
-          transform: `scale(${scale})`,
-          transformOrigin: "top center",
-          flexShrink: 0,
-        }}
-      >
+    <div
+      ref={containerRef}
+      className={`w-full h-full ${isMobile ? "overflow-auto" : "flex items-center justify-center overflow-hidden"}`}
+    >
+      {/* Wrapper sized to the scaled map so scroll works correctly on mobile */}
+      <div style={{ width: scaledW, height: scaledH, flexShrink: 0, position: "relative" }}>
         <div
-          className="relative border-2 border-slate-500"
-          style={{ width: MAP_W, height: MAP_H }}
+          style={{
+            width: MAP_W,
+            height: MAP_H,
+            transform: `scale(${scale})`,
+            transformOrigin: "top left",
+            position: "absolute",
+            top: 0,
+            left: 0,
+          }}
         >
+          <div
+            className="relative border-2 border-slate-500"
+            style={{ width: MAP_W, height: MAP_H }}
+          >
           {/* Rooms */}
           {ROOMS.map((room) => (
             <div
@@ -140,6 +160,7 @@ export function OfficeMap() {
               <AgentSprite agent={agent} />
             </div>
           ))}
+          </div>
         </div>
       </div>
     </div>
