@@ -1,4 +1,4 @@
-import { OfficeMap } from "@/components/office/OfficeMap";
+import { OfficeSimulation } from "@/components/office/OfficeSimulation";
 import { AgentHUD } from "@/components/office/AgentHUD";
 
 export default function Home() {
@@ -14,7 +14,7 @@ export default function Home() {
         </header>
 
         <div className="flex-1 flex items-start justify-center p-6">
-          <OfficeMap />
+          <OfficeSimulation />
         </div>
       </main>
 
