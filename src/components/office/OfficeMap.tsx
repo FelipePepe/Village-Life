@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { useOfficeStore } from "@/store/officeStore";
 import { AgentSprite } from "./AgentSprite";
 
@@ -7,6 +8,8 @@ import { AgentSprite } from "./AgentSprite";
 const CELL = 56;
 const COLS = 14;
 const ROWS = 12;
+const MAP_W = COLS * CELL; // 784px
+const MAP_H = ROWS * CELL; // 672px
 
 interface Room {
   label: string;
@@ -55,62 +58,89 @@ const FURNITURE: { emoji: string; x: number; y: number }[] = [
 
 export function OfficeMap() {
   const agents = useOfficeStore((s) => s.agents);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+
+  // Recalculate scale whenever container resizes
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      const s = Math.min(width / MAP_W, height / MAP_H, 1);
+      setScale(Math.max(s, 0.35)); // floor at 35%
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <div className="overflow-auto p-4">
+    // Outer container fills available space
+    <div ref={containerRef} className="w-full h-full flex items-center justify-center overflow-hidden">
+      {/* Scaled map wrapper — keeps map centered at any container size */}
       <div
-        className="relative border-2 border-slate-500"
-        style={{ width: COLS * CELL, height: ROWS * CELL }}
+        style={{
+          width: MAP_W,
+          height: MAP_H,
+          transform: `scale(${scale})`,
+          transformOrigin: "top center",
+          flexShrink: 0,
+        }}
       >
-        {/* Rooms */}
-        {ROOMS.map((room) => (
-          <div
-            key={room.label}
-            className={`absolute ${room.bg} border ${room.border} flex items-start p-1`}
-            style={{
-              left: room.x * CELL,
-              top: room.y * CELL,
-              width: room.w * CELL,
-              height: room.h * CELL,
-            }}
-          >
-            <span className="text-[10px] font-mono text-slate-400 leading-none select-none">
-              {room.label}
-            </span>
-          </div>
-        ))}
+        <div
+          className="relative border-2 border-slate-500"
+          style={{ width: MAP_W, height: MAP_H }}
+        >
+          {/* Rooms */}
+          {ROOMS.map((room) => (
+            <div
+              key={room.label}
+              className={`absolute ${room.bg} border ${room.border} flex items-start p-1`}
+              style={{
+                left: room.x * CELL,
+                top: room.y * CELL,
+                width: room.w * CELL,
+                height: room.h * CELL,
+              }}
+            >
+              <span className="text-[10px] font-mono text-slate-400 leading-none select-none">
+                {room.label}
+              </span>
+            </div>
+          ))}
 
-        {/* Furniture */}
-        {FURNITURE.map((f, i) => (
-          <div
-            key={i}
-            className="absolute flex items-center justify-center text-lg pointer-events-none select-none"
-            style={{
-              left: f.x * CELL,
-              top: f.y * CELL,
-              width: CELL,
-              height: CELL,
-            }}
-          >
-            {f.emoji}
-          </div>
-        ))}
+          {/* Furniture */}
+          {FURNITURE.map((f, i) => (
+            <div
+              key={i}
+              className="absolute flex items-center justify-center text-lg pointer-events-none select-none"
+              style={{
+                left: f.x * CELL,
+                top: f.y * CELL,
+                width: CELL,
+                height: CELL,
+              }}
+            >
+              {f.emoji}
+            </div>
+          ))}
 
-        {/* Agents */}
-        {agents.map((agent) => (
-          <div
-            key={agent.id}
-            className="absolute flex items-center justify-center z-10 transition-all duration-700"
-            style={{
-              left: agent.position.x * CELL,
-              top: agent.position.y * CELL,
-              width: CELL,
-              height: CELL,
-            }}
-          >
-            <AgentSprite agent={agent} />
-          </div>
-        ))}
+          {/* Agents */}
+          {agents.map((agent) => (
+            <div
+              key={agent.id}
+              className="absolute flex items-center justify-center z-10 transition-all duration-700"
+              style={{
+                left: agent.position.x * CELL,
+                top: agent.position.y * CELL,
+                width: CELL,
+                height: CELL,
+              }}
+            >
+              <AgentSprite agent={agent} />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
