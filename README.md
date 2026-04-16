@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SDD Office 🏢
+
+> A generative agent simulation inspired by [Park et al. (2023)](https://arxiv.org/abs/2304.03442) — where SDD sub-agents (explore, spec, design, apply, verify…) live and work inside an interactive 8-bit office with a cafeteria, memory, planning, and reflection powered by LLMs.
+
+## Overview
+
+Each SDD agent has:
+- 🧠 **Memory** — stores experiences and decisions in natural language
+- 📋 **Planning** — decides what task to work on next
+- 🪞 **Reflection** — synthesizes memories into higher-level insights
+- 🗣️ **Social behavior** — agents converse in the cafeteria, hallways, and desks
+
+## Stack
+
+- **Frontend**: Next.js 15 + TypeScript + Tailwind CSS (8-bit pixel art office)
+- **Backend**: Next.js API Routes + LLM integration (OpenAI / Ollama)
+- **State**: Zustand for client, SQLite/JSON for agent memory
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Branch Strategy (Gitflow)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Branch | Purpose |
+|---|---|
+| `main` | Stable production releases |
+| `develop` | Integration branch — all features merge here |
+| `feature/*` | Individual features (`feature/office-map`, `feature/agent-memory`) |
+| `release/*` | Release preparation (`release/v1.0.0`) |
+| `hotfix/*` | Urgent production fixes |
 
-## Learn More
+```
+main ←── release/v* ←── develop ←── feature/*
+  ↑                                      │
+  └──────── hotfix/* ────────────────────┘
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Contributing
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Branch off `develop`: `git checkout -b feature/my-feature develop`
+2. Commit with conventional commits: `feat:`, `fix:`, `chore:`, `docs:`
+3. Open PR targeting `develop`
+4. After review, merge with `--no-ff`
