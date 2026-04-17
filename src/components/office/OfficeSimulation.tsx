@@ -1,27 +1,54 @@
 "use client";
 
-import { useGameLoop } from "@/hooks/useGameLoop";
+import dynamic from "next/dynamic";
+import { useAuth } from "@/hooks/useAuth";
 import { useOfficeStore } from "@/store/officeStore";
-import { OfficeMap } from "./OfficeMap";
+import { useAgentTick } from "@/hooks/useAgentTick";
+import type { AgentRole } from "@/types/agent";
+import { AuthButton } from "@/components/AuthButton";
 
-export function OfficeSimulation() {
-  useGameLoop();
-  const tick = useOfficeStore((s) => s.tick);
+const PhaserGame = dynamic(
+  () => import("@/game/PhaserGame").then((m) => m.PhaserGame),
+  { ssr: false }
+);
+
+/** Auth-gated simulation — tick loop only runs when the user is signed in. */
+function SimulationCore() {
+  const selectAgent = useOfficeStore((s) => s.selectAgent);
+  useAgentTick();
 
   return (
-    <div className="flex flex-col gap-2 h-full">
-      {/* Sim ticker */}
-      <div className="flex items-center gap-2 px-1 shrink-0">
-        <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-        <span className="font-mono text-[11px] text-slate-500">
-          sim tick #{tick}
-        </span>
-      </div>
-
-      {/* Map fills remaining height */}
-      <div className="flex-1 min-h-0">
-        <OfficeMap />
-      </div>
+    <div className="w-full h-full">
+      <PhaserGame onAgentClick={(id) => selectAgent(id as AgentRole)} />
     </div>
   );
+}
+
+export function OfficeSimulation() {
+  const { status } = useAuth();
+
+  if (status === "loading") {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-slate-950">
+        <span className="text-slate-500 text-sm font-mono animate-pulse">Loading…</span>
+      </div>
+    );
+  }
+
+  if (status === "unauthenticated") {
+    return (
+      <div className="w-full h-full flex flex-col items-center justify-center gap-6 bg-slate-950 px-6">
+        <div className="text-center space-y-2">
+          <h2 className="text-white font-bold text-lg font-mono">SDD Office</h2>
+          <p className="text-slate-400 text-sm max-w-xs">
+            Sign in with GitHub to activate the generative agents.
+            Requires an active GitHub Copilot subscription.
+          </p>
+        </div>
+        <AuthButton />
+      </div>
+    );
+  }
+
+  return <SimulationCore />;
 }

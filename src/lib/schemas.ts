@@ -1,0 +1,51 @@
+import { z } from "zod";
+
+const ROOM_IDS = ["plaza","tavern","blacksmith_shop","farm","market","church","inn","town_hall","guard_post","forest"] as const;
+
+// ── Plan ──────────────────────────────────────────────────────────────
+export const PlanTaskSchema = z.object({
+  time:     z.string().describe("e.g. '9:00 AM'"),
+  activity: z.string().describe("What the agent does"),
+  room:     z.enum(ROOM_IDS),
+});
+
+export const PlanOutputSchema = z.object({
+  summary: z.string().describe("One-sentence description of the agent's day"),
+  tasks:   z.array(PlanTaskSchema).min(3).max(8),
+});
+
+export type PlanOutput = z.infer<typeof PlanOutputSchema>;
+
+// ── Reflection (with provenance — Park et al. §4.2) ───────────────────
+export const ReflectionInsightSchema = z.object({
+  insight:   z.string().describe("High-level insight synthesized from memories"),
+  sourceIds: z.array(z.string()).describe("IDs of memory objects that support this insight"),
+});
+
+export const ReflectionOutputSchema = z.object({
+  insights: z.array(ReflectionInsightSchema).min(1).max(5),
+});
+
+export type ReflectionOutput = z.infer<typeof ReflectionOutputSchema>;
+
+// ── Chat ──────────────────────────────────────────────────────────────
+export const ChatLineSchema = z.object({
+  speaker: z.string(),
+  line:    z.string(),
+});
+
+export const ChatOutputSchema = z.object({
+  dialogue:            z.array(ChatLineSchema).min(2).max(6),
+  relationshipUpdate1: z.string().optional().describe("How agent1 now perceives agent2 (one sentence)"),
+  relationshipUpdate2: z.string().optional().describe("How agent2 now perceives agent1 (one sentence)"),
+});
+
+export type ChatOutput = z.infer<typeof ChatOutputSchema>;
+
+// ── Importance score ───────────────────────────────────────────────────
+export const ImportanceOutputSchema = z.object({
+  score:  z.number().int().min(1).max(10),
+  reason: z.string().optional(),
+});
+
+export type ImportanceOutput = z.infer<typeof ImportanceOutputSchema>;

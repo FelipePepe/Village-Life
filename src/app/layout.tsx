@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { Providers } from "@/components/Providers";
+import { AuthButton } from "@/components/AuthButton";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,7 +29,21 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="h-full flex flex-col overflow-hidden">{children}</body>
+      <body className="h-full flex flex-col overflow-hidden bg-slate-950">
+        <Providers>
+          {/* Top bar */}
+          <header className="shrink-0 flex items-center justify-between gap-2 px-3 py-2 bg-slate-900 border-b border-slate-800 z-50">
+            <span className="text-xs font-mono font-bold text-slate-300 tracking-widest shrink-0">
+              🏢 <span className="hidden sm:inline">SDD </span>OFFICE
+            </span>
+            <div className="min-w-0 flex-1 flex justify-end">
+              <AuthButton />
+            </div>
+          </header>
+          {/* Main content */}
+          <main className="flex-1 min-h-0 flex flex-col">{children}</main>
+        </Providers>
+      </body>
     </html>
   );
 }

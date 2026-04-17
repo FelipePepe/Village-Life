@@ -20,7 +20,7 @@ export function AgentSprite({ agent }: AgentSpriteProps) {
   return (
     <div className="relative flex flex-col items-center gap-0.5 select-none">
       {/* Speech bubble */}
-      {agent.speechBubble && (
+      {agent.speech && (
         <div
           className="absolute -top-12 left-1/2 -translate-x-1/2 z-20
             bg-white text-black text-[10px] font-mono px-2 py-1 rounded
@@ -29,7 +29,7 @@ export function AgentSprite({ agent }: AgentSpriteProps) {
             after:-translate-x-1/2 after:border-4 after:border-transparent
             after:border-t-black"
         >
-          {agent.speechBubble}
+          {agent.speech}
         </div>
       )}
 
