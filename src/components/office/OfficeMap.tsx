@@ -59,7 +59,8 @@ const FURNITURE: { emoji: string; x: number; y: number }[] = [
 const MOBILE_SCALE = 0.65; // fixed scale for mobile scroll experience
 
 export function OfficeMap() {
-  const agents = useOfficeStore((s) => s.agents);
+  const agentsMap = useOfficeStore((s) => s.agents);
+  const agents = Object.values(agentsMap);
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [isMobile, setIsMobile] = useState(false);
@@ -74,7 +75,10 @@ export function OfficeMap() {
 
   // Desktop: scale to fit container. Mobile: fixed scale + scroll.
   useEffect(() => {
-    if (isMobile) { setScale(MOBILE_SCALE); return; }
+    if (isMobile) {
+      const id = setTimeout(() => setScale(MOBILE_SCALE), 0);
+      return () => clearTimeout(id);
+    }
     const el = containerRef.current;
     if (!el) return;
     const observer = new ResizeObserver(([entry]) => {

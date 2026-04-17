@@ -1,25 +1,36 @@
 export type AgentRole =
-  | "orchestrator"
-  | "explore"
-  | "spec"
-  | "design"
-  | "apply"
-  | "verify"
-  | "archive";
+  | "blacksmith"
+  | "innkeeper"
+  | "farmer"
+  | "guard"
+  | "merchant"
+  | "healer"
+  | "mayor"
+  | "baker"
+  | "priest"
+  | "hunter";
 
 export type AgentStatus =
   | "idle"
   | "thinking"
   | "walking"
+  | "working"
   | "eating"
-  | "chatting";
+  | "chatting"
+  | "praying"
+  | "sleeping";
 
 export type RoomId =
-  | "reception"
-  | "desks"
-  | "hallway"
-  | "cafeteria"
-  | "meeting";
+  | "plaza"
+  | "tavern"
+  | "blacksmith_shop"
+  | "farm"
+  | "market"
+  | "church"
+  | "inn"
+  | "town_hall"
+  | "guard_post"
+  | "forest";
 
 export interface Position {
   x: number;
@@ -29,23 +40,34 @@ export interface Position {
 export interface Memory {
   id: string;
   timestamp: number;
+  lastAccessed: number;   // updated each time this memory is retrieved (paper §4.1)
   content: string;
   type: "observation" | "reflection" | "plan";
-  importance: number; // 1–10
+  importance: number;     // 1–10
 }
 
 export interface Agent {
   id: AgentRole;
   name: string;
   emoji: string;
-  color: string;      // Tailwind bg class
-  accentColor: string; // hex for glow
+  color: string;
+  accentColor: string;
   status: AgentStatus;
   currentRoom: RoomId;
-  position: Position; // grid cell position in the office
-  deskPosition: Position; // home desk position
+  position: Position;
+  deskPosition: Position;
   tokensUsed: number;
   memories: Memory[];
   currentTask: string | null;
-  speechBubble: string | null;
+  speech: string | null;
+  dailyPlan: string | null;
+  reflections: string[];
+  relationships: Record<string, string>;  // agentId → perception string
 }
+
+export const TILE_SIZE = 32;
+export const MAP_COLS = 42;
+export const MAP_ROWS = 32;
+export const MAP_W = MAP_COLS * TILE_SIZE;
+export const MAP_H = MAP_ROWS * TILE_SIZE;
+
