@@ -5,7 +5,7 @@ import { INITIAL_AGENTS } from "@/lib/agents";
 // Keyed by agent id for O(1) lookups
 type AgentMap = Record<string, Agent>;
 
-interface OfficeStore {
+interface VillageStore {
   agents: AgentMap;
   tick: number;
   selectedAgent: AgentRole | null;
@@ -25,7 +25,7 @@ interface OfficeStore {
 const toMap = (agents: Agent[]): AgentMap =>
   Object.fromEntries(agents.map((a) => [a.id, a]));
 
-export const useOfficeStore = create<OfficeStore>((set) => ({
+export const useVillageStore = create<VillageStore>((set) => ({
   agents: toMap(INITIAL_AGENTS),
   tick: 0,
   selectedAgent: null,

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type Phaser from "phaser";
 import { MAP_COLS, MAP_ROWS, TILE_SIZE } from "./config";
 import { OFFICE_EVENTS } from "./scenes/OfficeScene";
-import { useOfficeStore } from "@/store/officeStore";
+import { useVillageStore } from "@/store/villageStore";
 
 const MAP_W = MAP_COLS * TILE_SIZE;
 const MAP_H = MAP_ROWS * TILE_SIZE;
@@ -19,7 +19,7 @@ export function PhaserGame({ onAgentClick }: Props) {
   const sceneRef = useRef<import("./scenes/OfficeScene").OfficeScene | null>(null);
   const [ready, setReady] = useState(false);
 
-  const agents = useOfficeStore((s) => s.agents);
+  const agents = useVillageStore((s) => s.agents);
   const [initError, setInitError] = useState<string | null>(null);
 
   // ── Mount the Phaser game ─────────────────────────────────────────
@@ -59,7 +59,7 @@ export function PhaserGame({ onAgentClick }: Props) {
         game.events.once("ready", () => {
           clearTimeout(readyTimeout);
           const agentsArr = Object.values(
-            useOfficeStore.getState().agents
+            useVillageStore.getState().agents
           );
           scene.setAgentData(agentsArr);
 
@@ -103,7 +103,7 @@ export function PhaserGame({ onAgentClick }: Props) {
   }, [agents, ready]);
 
   // ── Pan on selectedAgent change ──────────────────────────────────
-  const selectedAgent = useOfficeStore((s) => s.selectedAgent);
+  const selectedAgent = useVillageStore((s) => s.selectedAgent);
   useEffect(() => {
     if (!ready || !selectedAgent || !sceneRef.current) return;
     sceneRef.current.panToAgent(selectedAgent);

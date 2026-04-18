@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useOfficeStore } from "@/store/officeStore";
+import { useVillageStore } from "@/store/villageStore";
 import { AgentSprite } from "./AgentSprite";
 
-// Office grid: 14 cols × 12 rows (each cell = 56px)
+// Village grid: 14 cols × 12 rows (each cell = 56px)
 const CELL = 56;
 const COLS = 14;
 const ROWS = 12;
@@ -58,8 +58,8 @@ const FURNITURE: { emoji: string; x: number; y: number }[] = [
 
 const MOBILE_SCALE = 0.65; // fixed scale for mobile scroll experience
 
-export function OfficeMap() {
-  const agentsMap = useOfficeStore((s) => s.agents);
+export function VillageMap() {
+  const agentsMap = useVillageStore((s) => s.agents);
   const agents = Object.values(agentsMap);
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);

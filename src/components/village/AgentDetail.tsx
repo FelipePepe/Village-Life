@@ -1,6 +1,6 @@
 "use client";
 
-import { useOfficeStore } from "@/store/officeStore";
+import { useVillageStore } from "@/store/villageStore";
 import type { Agent, AgentRole, AgentStatus, Memory } from "@/types/agent";
 
 // ── Status badge ─────────────────────────────────────────────────────
@@ -103,7 +103,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 // ── Main component ────────────────────────────────────────────────────
 export function AgentDetail({ agentId, onBack }: { agentId: AgentRole; onBack: () => void }) {
-  const agent = useOfficeStore((s) => s.agents[agentId]);
+  const agent = useVillageStore((s) => s.agents[agentId]);
 
   if (!agent) return null;
 

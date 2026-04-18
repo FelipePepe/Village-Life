@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useOfficeStore } from "@/store/officeStore";
+import { useVillageStore } from "@/store/villageStore";
 import { AgentDetail } from "./AgentDetail";
 import type { AgentRole } from "@/types/agent";
 
@@ -15,8 +15,8 @@ const statusColor: Record<string, string> = {
 };
 
 function AgentList({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
-  const agents = useOfficeStore((s) => s.agents);
-  const selectedAgent = useOfficeStore((s) => s.selectedAgent);
+  const agents = useVillageStore((s) => s.agents);
+  const selectedAgent = useVillageStore((s) => s.selectedAgent);
   const agentList = Object.values(agents);
   const totalTokens = agentList.reduce((sum, a) => sum + a.tokensUsed, 0);
 
@@ -86,8 +86,8 @@ function AgentList({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
 // ── Desktop Sidebar ──────────────────────────────────────────────────
 function DesktopHUD({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
   const [open, setOpen] = useState(true);
-  const selectedAgent = useOfficeStore((s) => s.selectedAgent);
-  const selectAgent = useOfficeStore((s) => s.selectAgent);
+  const selectedAgent = useVillageStore((s) => s.selectedAgent);
+  const selectAgent = useVillageStore((s) => s.selectAgent);
 
   return (
     <>
@@ -144,8 +144,8 @@ function DesktopHUD({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
 // ── Mobile Bottom Sheet ──────────────────────────────────────────────
 function MobileHUD({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
   const [open, setOpen] = useState(false);
-  const selectedAgent = useOfficeStore((s) => s.selectedAgent);
-  const selectAgent = useOfficeStore((s) => s.selectAgent);
+  const selectedAgent = useVillageStore((s) => s.selectedAgent);
+  const selectAgent = useVillageStore((s) => s.selectAgent);
 
   return (
     <div className="md:hidden">
@@ -200,7 +200,7 @@ function MobileHUD({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
 
 // ── Exported component ───────────────────────────────────────────────
 export function AgentHUD() {
-  const selectAgent = useOfficeStore((s) => s.selectAgent);
+  const selectAgent = useVillageStore((s) => s.selectAgent);
 
   return (
     <>
