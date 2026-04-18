@@ -10,8 +10,11 @@ const statusLabel: Record<Agent["status"], string> = {
   idle: "💤",
   thinking: "💭",
   walking: "🚶",
+  working: "💼",
   eating: "🍕",
   chatting: "💬",
+  praying: "🙏",
+  sleeping: "😴",
 };
 
 export function AgentSprite({ agent }: AgentSpriteProps) {

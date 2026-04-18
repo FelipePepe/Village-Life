@@ -2,12 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import type Phaser from "phaser";
-import { MAP_COLS, MAP_ROWS, TILE_SIZE } from "./config";
 import { OFFICE_EVENTS } from "./scenes/OfficeScene";
 import { useVillageStore } from "@/store/villageStore";
+import { ROOM_ZONES } from "./utils/tilemap";
+import type { AgentRole, RoomId } from "@/types/agent";
 
-const MAP_W = MAP_COLS * TILE_SIZE;
-const MAP_H = MAP_ROWS * TILE_SIZE;
+function getRoomForTile(x: number, y: number): RoomId | null {
+  const zone = ROOM_ZONES.find((entry) =>
+    y >= entry.rows[0] &&
+    y <= entry.rows[1] &&
+    x >= entry.cols[0] &&
+    x <= entry.cols[1]
+  );
+
+  return (zone?.id as RoomId | undefined) ?? null;
+}
 
 type Props = {
   onAgentClick?: (agentId: string) => void;
@@ -26,22 +35,32 @@ export function PhaserGame({ onAgentClick }: Props) {
   useEffect(() => {
     if (!containerRef.current || gameRef.current) return;
 
+    const containerEl = containerRef.current;
     let game: Phaser.Game;
     let readyTimeout: ReturnType<typeof setTimeout>;
+    let cancelled = false;
 
     async function init() {
       try {
         const Phaser = await import("phaser");
         const { OfficeScene } = await import("./scenes/OfficeScene");
 
+        if (cancelled || !containerEl) {
+          return;
+        }
+
+        containerEl.replaceChildren();
+
         const scene = new OfficeScene();
+        scene.setAgentData(Object.values(useVillageStore.getState().agents));
 
         game = new Phaser.Game({
           type: Phaser.CANVAS,
-          width: containerRef.current!.clientWidth || window.innerWidth,
-          height: containerRef.current!.clientHeight || window.innerHeight,
+          width: containerEl.clientWidth || window.innerWidth,
+          height: containerEl.clientHeight || window.innerHeight,
           backgroundColor: "#0a0a0a",
-          parent: containerRef.current!,
+          banner: false,
+          parent: containerEl,
           scene,
           scale: {
             mode: Phaser.Scale.RESIZE,
@@ -56,17 +75,47 @@ export function PhaserGame({ onAgentClick }: Props) {
         gameRef.current = game;
         sceneRef.current = scene;
 
+        if (cancelled) {
+          game.destroy(true);
+          gameRef.current = null;
+          sceneRef.current = null;
+          return;
+        }
+
         game.events.once("ready", () => {
+          if (cancelled) {
+            game.destroy(true);
+            gameRef.current = null;
+            sceneRef.current = null;
+            return;
+          }
+
           clearTimeout(readyTimeout);
-          const agentsArr = Object.values(
-            useVillageStore.getState().agents
-          );
-          scene.setAgentData(agentsArr);
 
           // scene.events is only available after the scene boots
           scene.events.on(OFFICE_EVENTS.AGENT_CLICKED, (id: string) => {
             onAgentClick?.(id);
           });
+          scene.events.on(
+            OFFICE_EVENTS.AGENT_MOVED,
+            (id: string, tilePos: { row: number; col: number }) => {
+              const store = useVillageStore.getState();
+              const agent = store.agents[id];
+              if (!agent) return;
+
+              const nextRoom = getRoomForTile(tilePos.col, tilePos.row);
+              const arrived =
+                agent.targetPosition?.x === tilePos.col &&
+                agent.targetPosition?.y === tilePos.row;
+              const resolvedRoom =
+                nextRoom ?? agent.targetRoom ?? agent.currentRoom;
+
+              store.updateAgent(id as AgentRole, {
+                position: { x: tilePos.col, y: tilePos.row },
+                currentRoom: arrived ? resolvedRoom : (nextRoom ?? agent.currentRoom),
+              });
+            }
+          );
 
           setReady(true);
         });
@@ -82,9 +131,12 @@ export function PhaserGame({ onAgentClick }: Props) {
     init();
 
     return () => {
+      cancelled = true;
       clearTimeout(readyTimeout);
       game?.destroy(true);
       gameRef.current = null;
+      sceneRef.current = null;
+      containerEl.replaceChildren();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -95,6 +147,7 @@ export function PhaserGame({ onAgentClick }: Props) {
     const scene = sceneRef.current;
 
     Object.values(agents).forEach((a) => {
+      scene.syncAgentState(a);
       if (a.speech) {
         scene.showSpeech(a.id, a.speech);
       }

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/session";
+import { sessionOptions } from "@/lib/session";
 
 export async function POST() {
-  const session = await getSession();
-  session.destroy();
-  return NextResponse.json({ ok: true });
+  const response = NextResponse.json({ ok: true });
+  response.cookies.delete(sessionOptions.cookieName);
+  return response;
 }

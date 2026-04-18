@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 export interface AuthUser {
   login: string;
@@ -14,19 +14,34 @@ export interface UseAuthReturn {
   status: AuthStatus;
   signOut: () => Promise<void>;
 }
+const AuthContext = createContext<UseAuthReturn | null>(null);
 
-export function useAuth(): UseAuthReturn {
+export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
 
   useEffect(() => {
+    let cancelled = false;
+
     fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((data: { user: AuthUser | null }) => {
+      .then(async (response) => {
+        const data = (await response.json()) as { user: AuthUser | null };
+        if (cancelled) return;
+
         setUser(data.user);
         setStatus(data.user ? "authenticated" : "unauthenticated");
       })
-      .catch(() => setStatus("unauthenticated"));
+      .catch((error: unknown) => {
+        console.error("[useAuth] /api/auth/me fetch error:", error);
+        if (cancelled) return;
+
+        setUser(null);
+        setStatus("unauthenticated");
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const signOut = useCallback(async () => {
@@ -35,5 +50,20 @@ export function useAuth(): UseAuthReturn {
     setStatus("unauthenticated");
   }, []);
 
-  return { user, status, signOut };
+  const value = useMemo<UseAuthReturn>(
+    () => ({ user, status, signOut }),
+    [user, status, signOut]
+  );
+
+  return createElement(AuthContext.Provider, { value }, children);
+}
+
+export function useAuth(): UseAuthReturn {
+  const context = useContext(AuthContext);
+
+  if (!context) {
+    throw new Error("useAuth must be used within <AuthProvider>");
+  }
+
+  return context;
 }

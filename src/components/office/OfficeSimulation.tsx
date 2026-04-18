@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useVillageStore } from "@/store/villageStore";
 import { useAgentTick } from "@/hooks/useAgentTick";
@@ -26,6 +27,11 @@ function SimulationCore() {
 
 export function VillageSimulation() {
   const { status } = useAuth();
+  const syncVillagerIdentity = useVillageStore((s) => s.syncVillagerIdentity);
+
+  useEffect(() => {
+    syncVillagerIdentity(null);
+  }, [syncVillagerIdentity]);
 
   if (status === "loading") {
     return (

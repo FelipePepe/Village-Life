@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useVillageStore } from "@/store/villageStore";
-import { AgentSprite } from "./AgentSprite";
+import { AgentSprite } from "@/components/village/AgentSprite";
 
 // Village grid: 14 cols × 12 rows (each cell = 56px)
 const CELL = 56;

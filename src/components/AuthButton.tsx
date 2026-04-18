@@ -38,7 +38,8 @@ export function AuthButton() {
       }
       setFlow(data);
       setPolling(true);
-    } catch {
+    } catch (err) {
+      console.error("[AuthButton] startDeviceFlow error:", err);
       setError("No se pudo conectar con el servidor");
     } finally {
       setStarting(false);
@@ -50,23 +51,40 @@ export function AuthButton() {
     if (!polling || !flow) return;
 
     pollRef.current = setInterval(async () => {
-      const res = await fetch("/api/auth/device/poll", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ deviceCode: flow.deviceCode }),
-      });
+      try {
+        const res = await fetch("/api/auth/device/poll", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deviceCode: flow.deviceCode }),
+        });
 
-      const data = await res.json() as { status: string };
+        if (!res.ok) {
+          const text = await res.text();
+          console.error("[AuthButton] /device/poll non-ok response body:", text);
+          stopPolling();
+          setFlow(null);
+          setError(`Error del servidor (${res.status}). Intenta de nuevo.`);
+          return;
+        }
 
-      if (data.status === "authorized") {
+        const data = await res.json() as { status: string; error?: string };
+
+        if (data.status === "authorized") {
+          stopPolling();
+          setFlow(null);
+          window.location.reload();
+        } else if (data.status === "error") {
+          console.error("[AuthButton] Poll returned error:", data.error);
+          stopPolling();
+          setFlow(null);
+          setError(data.error ?? "Error al verificar autorización. Intenta de nuevo.");
+        }
+      } catch (err) {
+        console.error("[AuthButton] Poll fetch exception:", err);
         stopPolling();
         setFlow(null);
-        window.location.reload();
-      } else if (data.status === "error") {
-        stopPolling();
-        setFlow(null);
+        setError("Error de conexión durante la verificación. Intenta de nuevo.");
       }
-      // "pending" → keep polling
     }, (flow.interval + 1) * 1000);
 
     return () => stopPolling();

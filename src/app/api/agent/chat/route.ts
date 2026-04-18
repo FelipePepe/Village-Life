@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { createCopilotClient } from "@/lib/copilotClient";
+import { normalizeChatOutput } from "@/lib/llmParsing";
 import { buildChatPrompt } from "@/lib/prompts";
-import { ChatOutputSchema } from "@/lib/schemas";
-import { INITIAL_AGENTS } from "@/lib/agents";
+import { getAgentBase } from "@/lib/agents";
 import type { Agent } from "@/types/agent";
 
 export async function POST(req: NextRequest) {
-  const session = await getSession();
+  const session = await getSession(req);
   if (!session.accessToken) {
     return NextResponse.json({ error: "Unauthorized — sign in with GitHub" }, { status: 401 });
   }
@@ -18,14 +18,16 @@ export async function POST(req: NextRequest) {
       agent2Id: string;
       memories1?: Agent["memories"];
       memories2?: Agent["memories"];
+      personaNote1?: Agent["personaNote"];
+      personaNote2?: Agent["personaNote"];
       currentRoom1?: Agent["currentRoom"];
       currentRoom2?: Agent["currentRoom"];
       status1?: Agent["status"];
       status2?: Agent["status"];
     };
 
-    const base1 = INITIAL_AGENTS.find((a) => a.id === body.agent1Id);
-    const base2 = INITIAL_AGENTS.find((a) => a.id === body.agent2Id);
+    const base1 = getAgentBase(body.agent1Id);
+    const base2 = getAgentBase(body.agent2Id);
     if (!base1 || !base2) {
       return NextResponse.json({ error: "Unknown agentId" }, { status: 400 });
     }
@@ -33,12 +35,14 @@ export async function POST(req: NextRequest) {
     const agent1: Agent = {
       ...base1,
       memories: body.memories1 ?? [],
+      ...(body.personaNote1 !== undefined && { personaNote: body.personaNote1 }),
       ...(body.currentRoom1 && { currentRoom: body.currentRoom1 }),
       ...(body.status1 && { status: body.status1 }),
     };
     const agent2: Agent = {
       ...base2,
       memories: body.memories2 ?? [],
+      ...(body.personaNote2 !== undefined && { personaNote: body.personaNote2 }),
       ...(body.currentRoom2 && { currentRoom: body.currentRoom2 }),
       ...(body.status2 && { status: body.status2 }),
     };
@@ -47,18 +51,19 @@ export async function POST(req: NextRequest) {
 
     const client = createCopilotClient(session.accessToken!);
     const completion = await client.chat.completions.create({
-      model: "gpt-4.1",
+      model: "gpt-4o",
       messages: [{ role: "user", content: prompt }],
       response_format: { type: "json_object" },
     });
 
     const raw = completion.choices[0]?.message?.content ?? "{}";
-    const parsed = ChatOutputSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid LLM response", detail: parsed.error }, { status: 502 });
+    const parsed = normalizeChatOutput(raw);
+    if (!parsed) {
+      console.error("[/api/agent/chat] Invalid LLM response:", raw);
+      return NextResponse.json({ error: "Invalid LLM response" }, { status: 502 });
     }
 
-    return NextResponse.json(parsed.data);
+    return NextResponse.json(parsed);
   } catch (err) {
     console.error("[/api/agent/chat]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

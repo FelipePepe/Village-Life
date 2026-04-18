@@ -8,7 +8,7 @@ import {
   WALKABLE,
 } from "../config";
 import { buildOfficeTilemap, ROOM_ZONES } from "../utils/tilemap";
-import { findPath, randomTileInZone, type GridPos } from "../utils/pathfinding";
+import { findPath, type GridPos } from "../utils/pathfinding";
 import { createAgentTexture, SPRITE_SIZE, SPRITE_SCALE } from "../spriteFactory";
 import type { Agent } from "@/types/agent";
 import type { AgentRole } from "@/types/agent";
@@ -20,6 +20,7 @@ type AgentState = {
   spriteImg: Phaser.GameObjects.Image;
   bubble: Phaser.GameObjects.Container | null;
   tilePos: GridPos;
+  targetTile: GridPos | null;
   path: GridPos[];
   moving: boolean;
   color: number;
@@ -38,8 +39,6 @@ export class OfficeScene extends Phaser.Scene {
   private grid: TileType[][] = [];
   private tileGraphics!: Phaser.GameObjects.Graphics;
   private agents: Map<string, AgentState> = new Map();
-  private tickTimer = 0;
-  private tickInterval = 4000; // ms between agent decisions
   private _agents: Agent[] = [];
 
   constructor() {
@@ -49,6 +48,10 @@ export class OfficeScene extends Phaser.Scene {
   // Called from React to update agent data
   setAgentData(agents: Agent[]) {
     this._agents = agents;
+
+    if (this.sys.isActive()) {
+      this.syncSpawnedAgents();
+    }
   }
 
   // ── Lifecycle ──────────────────────────────────────────────────────
@@ -74,22 +77,98 @@ export class OfficeScene extends Phaser.Scene {
     });
 
     // Spawn agents with initial positions
-    this._agents.forEach((a, i) => this.spawnAgent(a, i));
+    this.syncSpawnedAgents();
   }
 
-  update(_time: number, delta: number) {
-    this.tickTimer += delta;
-    if (this.tickTimer >= this.tickInterval) {
-      this.tickTimer = 0;
-      this.onTick();
-    }
-
+  update() {
     // Animate agents along their paths
     this.agents.forEach((state) => {
       if (!state.moving && state.path.length > 0) {
         this.stepAgent(state);
       }
     });
+  }
+
+  private isWalkableTile(tile: GridPos) {
+    return (
+      tile.row >= 0 &&
+      tile.row < MAP_ROWS &&
+      tile.col >= 0 &&
+      tile.col < MAP_COLS &&
+      WALKABLE.has(this.grid[tile.row][tile.col])
+    );
+  }
+
+  private isSameTile(a: GridPos, b: GridPos) {
+    return a.row === b.row && a.col === b.col;
+  }
+
+  private isTileOccupied(tile: GridPos, ignoreId?: string) {
+    for (const state of this.agents.values()) {
+      if (state.id === ignoreId) continue;
+      if (this.isSameTile(state.tilePos, tile)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  private findNearestWalkableTile(tile: GridPos): GridPos {
+    if (this.isWalkableTile(tile)) {
+      return tile;
+    }
+
+    const maxRadius = Math.max(MAP_ROWS, MAP_COLS);
+
+    for (let radius = 1; radius <= maxRadius; radius++) {
+      const candidates: GridPos[] = [];
+
+      for (let row = tile.row - radius; row <= tile.row + radius; row++) {
+        for (let col = tile.col - radius; col <= tile.col + radius; col++) {
+          const distance = Math.abs(row - tile.row) + Math.abs(col - tile.col);
+          if (distance !== radius) continue;
+          candidates.push({ row, col });
+        }
+      }
+
+      const walkable = candidates.find((candidate) => this.isWalkableTile(candidate));
+      if (walkable) {
+        return walkable;
+      }
+    }
+
+    return tile;
+  }
+
+  private findNearestAvailableTile(tile: GridPos, ignoreId?: string): GridPos {
+    if (this.isWalkableTile(tile) && !this.isTileOccupied(tile, ignoreId)) {
+      return tile;
+    }
+
+    const maxRadius = Math.max(MAP_ROWS, MAP_COLS);
+
+    for (let radius = 1; radius <= maxRadius; radius++) {
+      const candidates: GridPos[] = [];
+
+      for (let row = tile.row - radius; row <= tile.row + radius; row++) {
+        for (let col = tile.col - radius; col <= tile.col + radius; col++) {
+          const distance = Math.abs(row - tile.row) + Math.abs(col - tile.col);
+          if (distance !== radius) continue;
+          candidates.push({ row, col });
+        }
+      }
+
+      const available = candidates.find(
+        (candidate) =>
+          this.isWalkableTile(candidate) && !this.isTileOccupied(candidate, ignoreId)
+      );
+      if (available) {
+        return available;
+      }
+    }
+
+    return tile;
   }
 
   // ── Drawing ─────────────────────────────────────────────────────────
@@ -196,6 +275,7 @@ export class OfficeScene extends Phaser.Scene {
 
   private drawRoomLabels() {
     for (const zone of ROOM_ZONES) {
+      if (zone.showLabel === false) continue;
       const x = zone.cols[0] * TILE_SIZE + 8;
       const y = zone.rows[0] * TILE_SIZE + 8;
       this.add.text(x, y, zone.label.toUpperCase(), {
@@ -207,18 +287,19 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   // ── Agent Spawning ──────────────────────────────────────────────────
-  private spawnAgent(agent: Agent, index: number) {
-    const defaultPositions: GridPos[] = [
-      { row:  4, col: 31 }, // orchestrator — table 1, left
-      { row:  3, col: 35 }, // explore      — table 1, right
-      { row:  6, col: 31 }, // spec         — between tables, left
-      { row:  7, col: 35 }, // design       — table 2, right
-      { row:  9, col: 31 }, // apply        — between tables, left
-      { row: 10, col: 35 }, // verify       — table 3, right
-      { row: 12, col: 31 }, // archive      — table 3, left
-    ];
+  private syncSpawnedAgents() {
+    this._agents.forEach((agent) => {
+      if (!this.agents.has(agent.id)) {
+        this.spawnAgent(agent);
+      }
+    });
+  }
 
-    const tilePos = defaultPositions[index] ?? { row: 2 + index, col: 2 };
+  private spawnAgent(agent: Agent) {
+    const tilePos = this.findNearestAvailableTile(
+      { row: agent.position.y, col: agent.position.x },
+      agent.id
+    );
     const x = tilePos.col * TILE_SIZE + TILE_SIZE / 2;
     const y = tilePos.row * TILE_SIZE + TILE_SIZE / 2;
 
@@ -265,6 +346,7 @@ export class OfficeScene extends Phaser.Scene {
       spriteImg,
       bubble: null,
       tilePos,
+      targetTile: tilePos,
       path: [],
       moving: false,
       color,
@@ -276,33 +358,71 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   // ── Movement ────────────────────────────────────────────────────────
-  private onTick() {
-    this.events.emit(OFFICE_EVENTS.TICK);
+  syncAgentState(agent: Agent) {
+    const state = this.agents.get(agent.id);
 
-    this.agents.forEach((state) => {
-      if (state.moving || state.path.length > 0) return;
+    if (!state) {
+      this.spawnAgent(agent);
+      return;
+    }
 
-      // Pick a random room to wander to
-      const zone = ROOM_ZONES[Math.floor(Math.random() * ROOM_ZONES.length)];
-      const goal = randomTileInZone(
-        this.grid,
-        zone.rows[0],
-        zone.rows[1],
-        zone.cols[0],
-        zone.cols[1]
+    const start = this.findNearestAvailableTile(
+      this.findNearestWalkableTile(state.tilePos),
+      state.id
+    );
+    if (start.row !== state.tilePos.row || start.col !== state.tilePos.col) {
+      state.tilePos = start;
+      state.sprite.setPosition(
+        start.col * TILE_SIZE + TILE_SIZE / 2,
+        start.row * TILE_SIZE + TILE_SIZE / 2
       );
-      if (!goal) return;
+    }
 
-      const path = findPath(this.grid, state.tilePos, goal);
-      if (path.length > 0) {
-        state.path = path;
-      }
-    });
+    const target = agent.targetPosition ?? agent.position;
+    const goal = this.findNearestAvailableTile(
+      this.findNearestWalkableTile({ row: target.y, col: target.x }),
+      state.id
+    );
+    const alreadyTargetingGoal =
+      state.targetTile?.row === goal.row &&
+      state.targetTile?.col === goal.col;
+
+    if (
+      alreadyTargetingGoal &&
+      state.tilePos.row === goal.row &&
+      state.tilePos.col === goal.col &&
+      state.path.length === 0
+    ) {
+      return;
+    }
+
+    state.targetTile = goal;
+
+    if (this.isSameTile(state.tilePos, goal)) {
+      state.path = [];
+      return;
+    }
+
+    const path = findPath(this.grid, state.tilePos, goal);
+    if (path.length > 0) {
+      state.path = path;
+      return;
+    }
+
+    state.tilePos = goal;
+    state.path = [];
+    state.sprite.setPosition(
+      goal.col * TILE_SIZE + TILE_SIZE / 2,
+      goal.row * TILE_SIZE + TILE_SIZE / 2
+    );
   }
 
   private stepAgent(state: AgentState) {
-    const next = state.path.shift();
+    const next = state.path[0];
     if (!next) return;
+    if (this.isTileOccupied(next, state.id)) return;
+
+    state.path.shift();
 
     state.moving = true;
     state.tilePos = next;
@@ -318,6 +438,9 @@ export class OfficeScene extends Phaser.Scene {
       ease: "Linear",
       onComplete: () => {
         state.moving = false;
+        if (state.path.length === 0) {
+          state.targetTile = state.tilePos;
+        }
         this.events.emit(OFFICE_EVENTS.AGENT_MOVED, state.id, state.tilePos);
       },
     });

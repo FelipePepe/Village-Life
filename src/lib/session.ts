@@ -1,5 +1,5 @@
-import { getIronSession, type IronSession, type SessionOptions } from "iron-session";
-import { cookies } from "next/headers";
+import { unsealData, type SessionOptions } from "iron-session";
+import type { NextRequest } from "next/server";
 
 export interface SessionData {
   accessToken?: string;
@@ -18,7 +18,16 @@ export const sessionOptions: SessionOptions = {
   },
 };
 
-export async function getSession(): Promise<IronSession<SessionData>> {
-  const cookieStore = await cookies();
-  return getIronSession<SessionData>(cookieStore, sessionOptions);
+/** Read and decrypt the session from an incoming NextRequest. */
+export async function getSession(req: NextRequest): Promise<SessionData> {
+  const cookieValue = req.cookies.get(sessionOptions.cookieName)?.value;
+  if (!cookieValue) return {};
+  try {
+    return await unsealData<SessionData>(cookieValue, {
+      password: sessionOptions.password as string,
+      ttl: sessionOptions.ttl,
+    });
+  } catch {
+    return {};
+  }
 }

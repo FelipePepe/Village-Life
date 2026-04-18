@@ -1,5 +1,6 @@
 import type { Agent } from "@/types/agent";
 import type { Memory } from "@/types/agent";
+import type { PlayerChatMessage } from "@/types/agent";
 import { retrieveTopMemories } from "@/lib/retrieval";
 
 function memoriesBlock(memories: Memory[], limit = 20): string {
@@ -18,6 +19,7 @@ function agentBio(agent: Agent): string {
     `Role: ${agent.id} (medieval village citizen)\n` +
     `Current location: ${agent.currentRoom}\n` +
     `Status: ${agent.status}\n` +
+    (agent.personaNote ? `Personality: ${agent.personaNote}\n` : "") +
     (relations ? `Known relationships:\n${relations}` : "")
   );
 }
@@ -38,6 +40,7 @@ export function buildPlanPrompt(agent: Agent): string {
     `Generate a realistic daily plan for ${agent.name}. ` +
     `The plan should reflect their role as a ${agent.id} in a medieval village, ` +
     `include work, social visits (tavern, plaza, market), and any relevant activities. ` +
+    `Work blocks must happen in the room that matches their role: innkeeper=tavern, blacksmith=blacksmith_shop, farmer=farm, guard=guard_post, merchant=market, healer=inn, mayor=town_hall, baker=plaza, priest=church, hunter=forest, villager=plaza. ` +
     `Use medieval-appropriate language. ` +
     `Return a JSON object matching the provided schema exactly. ` +
     `Do not add commentary outside the JSON.`
@@ -80,10 +83,48 @@ export function buildChatPrompt(agent1: Agent, agent2: Agent): string {
     `${agent2.name}'s view of ${agent1.name}: ${rel2}\n` +
     `Relevant memories of ${agent2.name}:\n${mem2 || "(none)"}\n\n` +
     `Write a short, realistic dialogue (2-4 exchanges) in a medieval village context. ` +
+    `The dialogue and relationship updates must be entirely in Spanish. ` +
     `Use natural, slightly archaic language. After the dialogue, provide a one-sentence ` +
     `relationship update for each citizen reflecting how they now see the other. ` +
     `Return a JSON object matching the provided schema exactly. ` +
     `Do not add commentary outside the JSON.`
+  );
+}
+
+function playerHistoryBlock(history: PlayerChatMessage[], limit = 8): string {
+  return history
+    .slice(-limit)
+    .map((entry) => `${entry.role === "user" ? "Visitante" : "Tú"}: ${entry.content}`)
+    .join("\n");
+}
+
+export function buildPlayerChatPrompt(
+  agent: Agent,
+  userMessage: string,
+  history: PlayerChatMessage[]
+): string {
+  const query = `${agent.name} ${userMessage} visitor conversation village`;
+  const relevant = retrieveTopMemories(agent.memories, query, 12);
+  const memories = memoriesBlock(relevant, 12);
+  const historyBlock = playerHistoryBlock(history);
+
+  return (
+    `You are roleplaying ${agent.name}, a medieval village citizen, speaking directly to a visitor.\n\n` +
+    `${agentBio(agent)}\n` +
+    `Current task: ${agent.currentTask ?? "none"}\n` +
+    (agent.dailyPlan ? `Today's plan summary: ${agent.dailyPlan}\n` : "") +
+    `\nRelevant memories:\n${memories || "(none)"}\n\n` +
+    `Conversation so far:\n${historyBlock || "(this is the first exchange)"}\n\n` +
+    `The visitor now says: ${userMessage}\n\n` +
+     `Reply as ${agent.name} in character, grounded in their role, memories, and current situation. ` +
+     (agent.personaNote ? `Stay consistent with this personality: ${agent.personaNote}. ` : "") +
+     `The reply must be entirely in Spanish. ` +
+    `Keep the answer concise: 1 to 4 sentences. Use natural, lightly archaic village language, but stay readable. ` +
+    `Do not narrate actions outside what ${agent.name} would actually say. ` +
+    `If the visitor asks for help, answer according to what ${agent.name} can realistically do. ` +
+    `If ${agent.name} is explicitly committing to go somewhere now or to lead the visitor somewhere now, include an "action" object with the destination room and a short activity summary in Spanish. ` +
+    `If there is no immediate movement or concrete action, omit "action". ` +
+    `Return a JSON object matching the provided schema exactly.`
   );
 }
 

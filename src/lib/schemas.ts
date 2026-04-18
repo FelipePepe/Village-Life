@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const ROOM_IDS = ["plaza","tavern","blacksmith_shop","farm","market","church","inn","town_hall","guard_post","forest"] as const;
+export const ROOM_IDS = ["plaza","tavern","blacksmith_shop","farm","market","church","inn","town_hall","guard_post","forest"] as const;
 
 // ── Plan ──────────────────────────────────────────────────────────────
 export const PlanTaskSchema = z.object({
@@ -41,6 +41,17 @@ export const ChatOutputSchema = z.object({
 });
 
 export type ChatOutput = z.infer<typeof ChatOutputSchema>;
+
+export const PlayerChatOutputSchema = z.object({
+  reply: z.string().min(1),
+  relationshipUpdate: z.string().optional(),
+  action: z.object({
+    room: z.enum(ROOM_IDS),
+    activity: z.string().min(1),
+  }).optional(),
+});
+
+export type PlayerChatOutput = z.infer<typeof PlayerChatOutputSchema>;
 
 // ── Importance score ───────────────────────────────────────────────────
 export const ImportanceOutputSchema = z.object({

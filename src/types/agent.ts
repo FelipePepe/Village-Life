@@ -8,7 +8,8 @@ export type AgentRole =
   | "mayor"
   | "baker"
   | "priest"
-  | "hunter";
+  | "hunter"
+  | "villager";
 
 export type AgentStatus =
   | "idle"
@@ -46,6 +47,52 @@ export interface Memory {
   importance: number;     // 1–10
 }
 
+export type VillageEvent =
+  | {
+      type: "mayor-summons";
+      callerId: "mayor";
+      room: "plaza" | "town_hall";
+      reason: string;
+      announcedAt: number;
+      expiresAt: number;
+    }
+  | {
+      type: "church-service";
+      callerId: "priest";
+      room: "church";
+      reason: string;
+      announcedAt: number;
+      expiresAt: number;
+    };
+
+export interface PlayerChatMessage {
+  id: string;
+  role: "user" | "agent";
+  content: string;
+  timestamp: number;
+}
+
+export interface AgentDirective {
+  room: RoomId;
+  activity: string;
+  position: Position;
+  ticksRemaining: number;
+}
+
+export type AgentActivitySource =
+  | "directive"
+  | "night"
+  | "event"
+  | "plan"
+  | "routine"
+  | "social";
+
+export interface AgentActivityTrace {
+  source: AgentActivitySource;
+  reason: string;
+  targetRoom: RoomId;
+}
+
 export interface Agent {
   id: AgentRole;
   name: string;
@@ -55,12 +102,16 @@ export interface Agent {
   status: AgentStatus;
   currentRoom: RoomId;
   position: Position;
+  targetRoom?: RoomId | null;
+  targetPosition?: Position | null;
   deskPosition: Position;
   tokensUsed: number;
   memories: Memory[];
   currentTask: string | null;
+  activityTrace?: AgentActivityTrace | null;
   speech: string | null;
   dailyPlan: string | null;
+  personaNote?: string | null;
   reflections: string[];
   relationships: Record<string, string>;  // agentId → perception string
 }
@@ -70,4 +121,3 @@ export const MAP_COLS = 42;
 export const MAP_ROWS = 32;
 export const MAP_W = MAP_COLS * TILE_SIZE;
 export const MAP_H = MAP_ROWS * TILE_SIZE;
-

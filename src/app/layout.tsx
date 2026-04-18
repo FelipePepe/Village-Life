@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SDD Office — Generative Agent Simulation",
-  description: "SDD sub-agents living in an 8-bit office, powered by LLMs. Inspired by Park et al. 2023.",
+  title: "Village Life — Generative Agent Simulation",
+  description: "Medieval villagers living in an 8-bit village, powered by LLMs. Inspired by Park et al. 2023.",
 };
 
 export default function RootLayout({
@@ -34,7 +34,7 @@ export default function RootLayout({
           {/* Top bar */}
           <header className="shrink-0 flex items-center justify-between gap-2 px-3 py-2 bg-slate-900 border-b border-slate-800 z-50">
             <span className="text-xs font-mono font-bold text-slate-300 tracking-widest shrink-0">
-              🏢 <span className="hidden sm:inline">SDD </span>OFFICE
+              🏘️ <span className="hidden sm:inline">VILLAGE </span>LIFE
             </span>
             <div className="min-w-0 flex-1 flex justify-end">
               <AuthButton />

@@ -5,6 +5,33 @@ function seeds(contents: string[], importance = 5): ReturnType<typeof createObse
   return contents.map((c) => createObservation(c, importance));
 }
 
+export function buildVillagerAgent(name = "Sandman"): Agent {
+  return {
+    id: "villager",
+    name,
+    emoji: "🧑",
+    color: "#2563eb",
+    accentColor: "#7dd3fc",
+    status: "idle",
+    currentRoom: "plaza",
+    position: { x: 21, y: 16 },
+    deskPosition: { x: 21, y: 16 },
+    tokensUsed: 0,
+    currentTask: null,
+    speech: null,
+    dailyPlan: null,
+    personaNote: null,
+    reflections: [],
+    relationships: {},
+    memories: seeds([
+      `${name} is the newest villager and has quickly become a familiar face in the plaza.`,
+      `${name} enjoys wandering between the market, tavern, and church to learn the rhythm of village life.`,
+      `${name} is curious about every guild and household and often stops to ask questions.`,
+      `${name} is treated as a regular villager, not an outsider, and can be summoned by the mayor like anyone else.`,
+    ], 5),
+  };
+}
+
 export const INITIAL_AGENTS: Agent[] = [
   {
     id: "blacksmith",
@@ -65,8 +92,8 @@ export const INITIAL_AGENTS: Agent[] = [
     accentColor: "#c8b450",
     status: "working",
     currentRoom: "farm",
-    position: { x: 7, y: 24 },
-    deskPosition: { x: 7, y: 24 },
+    position: { x: 7, y: 25 },
+    deskPosition: { x: 7, y: 25 },
     tokensUsed: 0,
     currentTask: null,
     speech: null,
@@ -167,8 +194,8 @@ export const INITIAL_AGENTS: Agent[] = [
     accentColor: "#c8a820",
     status: "thinking",
     currentRoom: "town_hall",
-    position: { x: 37, y: 19 },
-    deskPosition: { x: 37, y: 19 },
+    position: { x: 35, y: 23 },
+    deskPosition: { x: 35, y: 23 },
     tokensUsed: 0,
     currentTask: null,
     speech: null,
@@ -192,9 +219,9 @@ export const INITIAL_AGENTS: Agent[] = [
     color: "#d2a050",
     accentColor: "#f0dcb0",
     status: "working",
-    currentRoom: "market",
-    position: { x: 15, y: 21 },
-    deskPosition: { x: 15, y: 21 },
+    currentRoom: "plaza",
+    position: { x: 17, y: 16 },
+    deskPosition: { x: 17, y: 16 },
     tokensUsed: 0,
     currentTask: null,
     speech: null,
@@ -203,10 +230,10 @@ export const INITIAL_AGENTS: Agent[] = [
     relationships: {},
     memories: seeds([
       "Tilda is the village baker, famous for her golden loaves and honey pastries.",
-      "Tilda runs a stall at the market and supplies bread to the inn every morning.",
+      "Tilda sells bread from a stall in the village plaza and supplies the inn every morning.",
       "Tilda is best friends with Mara the innkeeper; they grew up together.",
       "Tilda buys flour from Clem the farmer every week.",
-      "Tilda is cheerful and talkative — the market feels quieter when she's absent.",
+      "Tilda is cheerful and talkative — the plaza feels quieter when she's absent.",
       "Tilda recently started teaching baking to two village children.",
     ], 5),
   },
@@ -244,8 +271,8 @@ export const INITIAL_AGENTS: Agent[] = [
     accentColor: "#a08c3c",
     status: "walking",
     currentRoom: "forest",
-    position: { x: 3, y: 15 },
-    deskPosition: { x: 3, y: 15 },
+    position: { x: 5, y: 14 },
+    deskPosition: { x: 5, y: 14 },
     tokensUsed: 0,
     currentTask: null,
     speech: null,
@@ -261,8 +288,17 @@ export const INITIAL_AGENTS: Agent[] = [
       "Finn is quiet and observant; he prefers the silence of the forest to village noise.",
     ], 5),
   },
+  buildVillagerAgent(),
 ];
 
 export const AGENT_BY_ID: Record<AgentRole, Agent> = Object.fromEntries(
   INITIAL_AGENTS.map((a) => [a.id, a])
 ) as Record<AgentRole, Agent>;
+
+export function getAgentBase(agentId: string): Agent | undefined {
+  if (agentId === "villager") {
+    return buildVillagerAgent("Sandman");
+  }
+
+  return INITIAL_AGENTS.find((agent) => agent.id === agentId);
+}
