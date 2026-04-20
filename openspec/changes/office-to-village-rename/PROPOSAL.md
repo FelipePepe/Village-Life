@@ -1,23 +1,26 @@
-# Proposal: Transform SDD Office → Village Life
+# Proposal: Office to Village Rename Cleanup
 
-## Context
-Current project has village agent logic implemented but still uses "office" naming in components and documentation.
+## Status
 
-## Proposed Change
-Complete the transformation by renaming all "office" references to "village" to match the actual implementation.
+**Historical change, effectively completed.**
 
-### Changes Needed
-1. Rename `components/office/` → `components/village/`
-2. Rename component files: `OfficeMap` → `VillageMap`, `OfficeSimulation` → `VillageSimulation`
-3. Rename store: `officeStore` → `villageStore`
-4. Update all imports and references
-5. Update README from "SDD Office" → "Village Life"
-6. Update package.json name
+This proposal existed to finish the rename from the old office framing to the current village simulation. The active runtime/UI path now uses village terminology and village architecture.
 
-## Benefits
-- Code matches documentation
-- Clear village theme throughout
-- No confusing "office" references
+## Outcome
 
-## Implementation
-Follow SDD process with SPEC, DESIGN, TASKS phases
+- Active simulation components use `VillageSimulation`
+- The Phaser scene now runs as `VillageScene`
+- User-facing loading/error text now refers to the village
+- Legacy `src/components/office/` files have been removed
+- README / CLAUDE / OpenSpec task docs now reflect the village product
+
+## Remaining Technical Identifiers
+
+Some historical identifiers intentionally remain for compatibility or repository identity:
+
+- repository name: `sdd-office`
+- cookie name: `sdd-office-session`
+- Copilot integration metadata in `src/lib/copilotClient.ts`
+- default `world_name` value in SQLite schema
+
+These are not active office-domain UX references anymore; they are technical identifiers and can be renamed later only if migration cost is justified.

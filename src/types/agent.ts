@@ -11,6 +11,8 @@ export type AgentRole =
   | "hunter"
   | "villager";
 
+export type AgentId = string;
+
 export type AgentStatus =
   | "idle"
   | "thinking"
@@ -31,7 +33,9 @@ export type RoomId =
   | "inn"
   | "town_hall"
   | "guard_post"
-  | "forest";
+  | "forest"
+  | "housing_north"
+  | "housing_south";
 
 export interface Position {
   x: number;
@@ -45,6 +49,14 @@ export interface Memory {
   content: string;
   type: "observation" | "reflection" | "plan";
   importance: number;     // 1–10
+}
+
+export interface AgentGrowth {
+  social: number;
+  craft: number;
+  governance: number;
+  survival: number;
+  memory: number;
 }
 
 export type VillageEvent =
@@ -81,6 +93,7 @@ export interface AgentDirective {
 
 export type AgentActivitySource =
   | "directive"
+  | "hunger"
   | "night"
   | "event"
   | "plan"
@@ -93,8 +106,30 @@ export interface AgentActivityTrace {
   targetRoom: RoomId;
 }
 
+export const SELECTABLE_ROLES = [
+  "blacksmith",
+  "innkeeper",
+  "farmer",
+  "guard",
+  "merchant",
+  "healer",
+  "mayor",
+  "baker",
+  "hunter",
+] as const satisfies readonly AgentRole[];
+export type SelectableRole = (typeof SELECTABLE_ROLES)[number];
+
 export interface Agent {
-  id: AgentRole;
+  id: AgentId;
+  role: AgentRole | null;
+  homeId?: string | null;
+  householdId?: string | null;
+  ageYears?: number;
+  lifeStage?: "child" | "young_adult" | "adult" | "elder";
+  partnerId?: AgentId | null;
+  parentIds?: AgentId[];
+  childIds?: AgentId[];
+  generation?: number;
   name: string;
   emoji: string;
   color: string;
@@ -106,18 +141,22 @@ export interface Agent {
   targetPosition?: Position | null;
   deskPosition: Position;
   tokensUsed: number;
+  money: number;
+  hunger: number;
   memories: Memory[];
   currentTask: string | null;
   activityTrace?: AgentActivityTrace | null;
   speech: string | null;
   dailyPlan: string | null;
   personaNote?: string | null;
+  playerControlled?: boolean;
   reflections: string[];
   relationships: Record<string, string>;  // agentId → perception string
+  growth?: AgentGrowth;
 }
 
 export const TILE_SIZE = 32;
-export const MAP_COLS = 42;
-export const MAP_ROWS = 32;
+export const MAP_COLS = 56;
+export const MAP_ROWS = 36;
 export const MAP_W = MAP_COLS * TILE_SIZE;
 export const MAP_H = MAP_ROWS * TILE_SIZE;

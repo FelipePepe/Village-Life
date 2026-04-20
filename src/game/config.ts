@@ -1,8 +1,8 @@
 export const TILE_SIZE = 32;
-export const MAP_COLS = 42;
-export const MAP_ROWS = 32;
-export const MAP_W = MAP_COLS * TILE_SIZE; // 1344
-export const MAP_H = MAP_ROWS * TILE_SIZE; // 1024
+export const MAP_COLS = 68;
+export const MAP_ROWS = 44;
+export const MAP_W = MAP_COLS * TILE_SIZE; // 1792
+export const MAP_H = MAP_ROWS * TILE_SIZE; // 1152
 
 export enum TileType {
   VOID = 0,

@@ -58,7 +58,7 @@ const FURNITURE: { emoji: string; x: number; y: number }[] = [
 
 const MOBILE_SCALE = 0.65; // fixed scale for mobile scroll experience
 
-export function OfficeMap() {
+export function VillageMap() {
   const agentsMap = useVillageStore((s) => s.agents);
   const agents = Object.values(agentsMap);
   const containerRef = useRef<HTMLDivElement>(null);

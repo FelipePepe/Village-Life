@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import type { ResponseFormatJSONSchema } from "openai/resources/shared";
 import { getSession } from "@/lib/session";
 import { createCopilotClient } from "@/lib/copilotClient";
+import { invalidCopilotSessionResponse, isUnauthorizedCopilotError } from "@/lib/copilotAuth";
 import { buildReflectPrompt } from "@/lib/prompts";
 import { ReflectionOutputSchema } from "@/lib/schemas";
 import { getAgentBase } from "@/lib/agents";
+import { loadWorldSnapshot } from "@/server/world/repository";
 import type { Agent } from "@/types/agent";
 
 export async function POST(req: NextRequest) {
@@ -20,17 +22,18 @@ export async function POST(req: NextRequest) {
       personaNote?: Agent["personaNote"];
     };
 
-    const base = getAgentBase(body.agentId);
+    const snapshot = loadWorldSnapshot();
+    const base = snapshot.agents[body.agentId] ?? getAgentBase(body.agentId);
     if (!base) {
       return NextResponse.json({ error: "Unknown agentId" }, { status: 400 });
     }
 
     const agent: Agent = {
       ...base,
-      memories: body.memories ?? [],
+      memories: body.memories ?? base.memories,
       ...(body.personaNote !== undefined && { personaNote: body.personaNote }),
     };
-    const prompt = buildReflectPrompt(agent);
+    const prompt = buildReflectPrompt(agent, snapshot);
     const responseFormat: ResponseFormatJSONSchema = {
       type: "json_schema",
       json_schema: {
@@ -72,8 +75,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid LLM response", detail: parsed.error }, { status: 502 });
     }
 
-    return NextResponse.json(parsed.data);
+    return NextResponse.json({
+      ...parsed.data,
+      tokensUsed: completion.usage?.total_tokens ?? 0,
+    });
   } catch (err) {
+    if (isUnauthorizedCopilotError(err)) {
+      console.error("[/api/agent/reflect] Copilot authentication failed:", err);
+      return invalidCopilotSessionResponse();
+    }
+
     console.error("[/api/agent/reflect]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

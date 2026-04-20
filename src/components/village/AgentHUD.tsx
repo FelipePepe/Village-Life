@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useVillageStore } from "@/store/villageStore";
 import { AgentDetail } from "./AgentDetail";
-import type { AgentRole } from "@/types/agent";
+import type { AgentId } from "@/types/agent";
 
 const statusColor: Record<string, string> = {
   idle:     "text-slate-400",
@@ -14,7 +14,7 @@ const statusColor: Record<string, string> = {
   working:  "text-green-300",
 };
 
-function AgentList({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
+function AgentList({ onSelect }: { onSelect?: (id: AgentId) => void }) {
   const agents = useVillageStore((s) => s.agents);
   const selectedAgent = useVillageStore((s) => s.selectedAgent);
   const agentList = Object.values(agents);
@@ -33,7 +33,7 @@ function AgentList({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
         {agentList.map((agent) => (
           <button
             key={agent.id}
-            onClick={() => onSelect?.(agent.id as AgentRole)}
+            onClick={() => onSelect?.(agent.id)}
             className={`px-3 py-2 text-left hover:bg-slate-800/70 transition-colors ${
               selectedAgent === agent.id ? "bg-slate-800" : ""
             }`}
@@ -84,7 +84,7 @@ function AgentList({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
 }
 
 // ── Desktop Sidebar ──────────────────────────────────────────────────
-function DesktopHUD({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
+function DesktopHUD({ onSelect }: { onSelect?: (id: AgentId) => void }) {
   const [open, setOpen] = useState(true);
   const selectedAgent = useVillageStore((s) => s.selectedAgent);
   const selectAgent = useVillageStore((s) => s.selectAgent);
@@ -96,7 +96,7 @@ function DesktopHUD({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
         className={`hidden md:flex flex-col bg-slate-900 border-l border-slate-700 transition-all duration-300 ${
           open ? "w-52" : "w-0 overflow-hidden border-0"
         }`}
-      >
+        >
         {open && (
           <>
             {selectedAgent ? (
@@ -142,7 +142,7 @@ function DesktopHUD({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
 }
 
 // ── Mobile Bottom Sheet ──────────────────────────────────────────────
-function MobileHUD({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
+function MobileHUD({ onSelect }: { onSelect?: (id: AgentId) => void }) {
   const [open, setOpen] = useState(false);
   const selectedAgent = useVillageStore((s) => s.selectedAgent);
   const selectAgent = useVillageStore((s) => s.selectAgent);
@@ -166,12 +166,12 @@ function MobileHUD({ onSelect }: { onSelect?: (id: AgentRole) => void }) {
       )}
 
       {/* Sheet */}
-      <div
-        className={`fixed inset-x-0 bottom-0 z-50 bg-slate-900 border-t border-slate-700 rounded-t-xl transition-transform duration-300 ${
-          open ? "translate-y-0" : "translate-y-full"
+        <div
+          className={`fixed inset-x-0 bottom-0 z-50 bg-slate-900 border-t border-slate-700 rounded-t-xl transition-transform duration-300 ${
+            open ? "translate-y-0" : "translate-y-full"
         }`}
         style={{ maxHeight: "70vh", display: "flex", flexDirection: "column" }}
-      >
+        >
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-700 shrink-0">
           <span className="text-slate-300 text-sm font-bold font-mono">
             {selectedAgent ? "AGENT DETAIL" : "AGENTS"}
@@ -209,4 +209,3 @@ export function AgentHUD() {
     </>
   );
 }
-

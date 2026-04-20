@@ -7,7 +7,8 @@ import {
   TILE_COLORS,
   WALKABLE,
 } from "../config";
-import { buildOfficeTilemap, ROOM_ZONES } from "../utils/tilemap";
+import { buildVillageTilemap, ROOM_ZONES } from "../utils/tilemap";
+import { useVillageStore } from "@/store/villageStore";
 import { findPath, type GridPos } from "../utils/pathfinding";
 import { createAgentTexture, SPRITE_SIZE, SPRITE_SCALE } from "../spriteFactory";
 import type { Agent } from "@/types/agent";
@@ -16,6 +17,7 @@ import type { AgentRole } from "@/types/agent";
 // ── Agent visual state ──────────────────────────────────────────────
 type AgentState = {
   id: string;
+  role: AgentRole | null;
   sprite: Phaser.GameObjects.Container;
   spriteImg: Phaser.GameObjects.Image;
   bubble: Phaser.GameObjects.Container | null;
@@ -28,21 +30,22 @@ type AgentState = {
 };
 
 // ── Events emitted to React ─────────────────────────────────────────
-export const OFFICE_EVENTS = {
+export const VILLAGE_EVENTS = {
   AGENT_MOVED: "agentMoved",
   AGENT_CLICKED: "agentClicked",
   TICK: "tick",
 };
 
 // ── Scene ────────────────────────────────────────────────────────────
-export class OfficeScene extends Phaser.Scene {
+export class VillageScene extends Phaser.Scene {
   private grid: TileType[][] = [];
+  private tilesVersion = 0;
   private tileGraphics!: Phaser.GameObjects.Graphics;
   private agents: Map<string, AgentState> = new Map();
   private _agents: Agent[] = [];
 
   constructor() {
-    super({ key: "OfficeScene" });
+    super({ key: "VillageScene" });
   }
 
   // Called from React to update agent data
@@ -54,11 +57,31 @@ export class OfficeScene extends Phaser.Scene {
     }
   }
 
+  // Called from React whenever the store's tile grid may have changed.
+  syncTiles(tiles: TileType[][], version: number) {
+    if (tiles.length === 0 || version === this.tilesVersion) {
+      return;
+    }
+    this.grid = tiles;
+    this.tilesVersion = version;
+
+    if (this.sys.isActive()) {
+      this.drawTilemap();
+    }
+  }
+
   // ── Lifecycle ──────────────────────────────────────────────────────
   preload() {}
 
   create() {
-    this.grid = buildOfficeTilemap();
+    const { tiles, tilesVersion } = useVillageStore.getState();
+    if (tiles.length > 0) {
+      this.grid = tiles;
+      this.tilesVersion = tilesVersion;
+    } else {
+      this.grid = buildVillageTilemap();
+      this.tilesVersion = 0;
+    }
 
     this.tileGraphics = this.add.graphics();
     this.drawTilemap();
@@ -66,7 +89,8 @@ export class OfficeScene extends Phaser.Scene {
 
     // Setup camera
     this.cameras.main.setBounds(0, 0, MAP_COLS * TILE_SIZE, MAP_ROWS * TILE_SIZE);
-    this.cameras.main.setZoom(1);
+    this.frameVillageCamera();
+    this.scale.on("resize", this.frameVillageCamera, this);
 
     // Enable drag-to-pan (mouse + touch)
     this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
@@ -97,6 +121,17 @@ export class OfficeScene extends Phaser.Scene {
       tile.col < MAP_COLS &&
       WALKABLE.has(this.grid[tile.row][tile.col])
     );
+  }
+
+  private frameVillageCamera() {
+    const viewportWidth = this.scale.width || this.game.canvas.width;
+    const viewportHeight = this.scale.height || this.game.canvas.height;
+    const mapWidth = MAP_COLS * TILE_SIZE;
+    const mapHeight = MAP_ROWS * TILE_SIZE;
+    const zoom = Math.min(viewportWidth / mapWidth, viewportHeight / mapHeight, 1);
+
+    this.cameras.main.setZoom(zoom);
+    this.cameras.main.centerOn(mapWidth / 2, mapHeight / 2);
   }
 
   private isSameTile(a: GridPos, b: GridPos) {
@@ -256,6 +291,125 @@ export class OfficeScene extends Phaser.Scene {
           g.fillRect(x + 3 + i * 5, y + 6, 4, TS - 10);
         }
         break;
+      case TileType.FORGE:
+        g.fillStyle(0x2c1a0e, 1);
+        g.fillRect(x + 3, y + 3, TS - 6, TS - 6);
+        g.fillStyle(0x4f3118, 1);
+        g.fillRect(x + 6, y + 7, TS - 12, TS - 14);
+        g.fillStyle(0x767676, 1);
+        g.fillRect(x + TS / 2 - 4, y + TS - 10, 8, 5);
+        break;
+      case TileType.FIRE:
+        g.fillStyle(0x7a1f00, 0.9);
+        g.fillCircle(x + TS / 2, y + TS / 2 + 1, 8);
+        g.fillStyle(0xff7a1a, 1);
+        g.fillTriangle(
+          x + TS / 2,
+          y + 6,
+          x + TS / 2 - 7,
+          y + TS - 7,
+          x + TS / 2 + 7,
+          y + TS - 7
+        );
+        g.fillStyle(0xffd24a, 0.9);
+        g.fillTriangle(
+          x + TS / 2,
+          y + 10,
+          x + TS / 2 - 4,
+          y + TS - 10,
+          x + TS / 2 + 4,
+          y + TS - 10
+        );
+        break;
+      case TileType.CROP:
+      case TileType.CROP_DARK:
+        g.lineStyle(2, tile === TileType.CROP ? 0xd8d85c : 0xa7a73a, 0.9);
+        for (const offset of [7, 12, 17, 22]) {
+          g.lineBetween(x + offset, y + TS - 4, x + offset - 1, y + 8);
+        }
+        break;
+      case TileType.STALL:
+        g.fillStyle(0x7c4c1d, 1);
+        g.fillRect(x + 4, y + 20, TS - 8, 6);
+        g.fillStyle(0xc44848, 1);
+        g.fillRect(x + 3, y + 7, TS - 6, 6);
+        g.fillStyle(0xe7c56d, 1);
+        g.fillRect(x + 3, y + 13, TS - 6, 4);
+        g.lineStyle(2, 0x5f3816, 1);
+        g.lineBetween(x + 6, y + 17, x + 6, y + TS - 2);
+        g.lineBetween(x + TS - 6, y + 17, x + TS - 6, y + TS - 2);
+        break;
+      case TileType.WELL:
+        g.fillStyle(0x655e76, 1);
+        g.fillCircle(x + TS / 2, y + TS / 2, 10);
+        g.fillStyle(0x2b5d94, 1);
+        g.fillCircle(x + TS / 2, y + TS / 2, 5);
+        g.lineStyle(2, 0x8a835e, 1);
+        g.lineBetween(x + 8, y + 9, x + 8, y + 3);
+        g.lineBetween(x + TS - 8, y + 9, x + TS - 8, y + 3);
+        g.lineBetween(x + 8, y + 5, x + TS - 8, y + 5);
+        break;
+      case TileType.ALTAR:
+        g.fillStyle(0xd9d2b0, 1);
+        g.fillRect(x + 6, y + 8, TS - 12, TS - 14);
+        g.fillStyle(0xb7af8f, 1);
+        g.fillRect(x + 10, y + 5, TS - 20, 4);
+        g.fillStyle(0x9d925f, 0.9);
+        g.fillRect(x + TS / 2 - 1, y + 10, 2, TS - 16);
+        g.fillRect(x + TS / 2 - 5, y + 14, 10, 2);
+        break;
+      case TileType.POND:
+      case TileType.WATER:
+        g.lineStyle(2, 0x7fc4ea, 0.7);
+        g.strokeCircle(x + 11, y + 12, 4);
+        g.strokeCircle(x + 21, y + 19, 5);
+        break;
+      case TileType.FENCE:
+        g.lineStyle(2, 0x6e5028, 1);
+        g.lineBetween(x + 2, y + 10, x + TS - 2, y + 10);
+        g.lineBetween(x + 2, y + 20, x + TS - 2, y + 20);
+        g.lineBetween(x + 7, y + 6, x + 7, y + TS - 4);
+        g.lineBetween(x + TS - 7, y + 6, x + TS - 7, y + TS - 4);
+        break;
+      case TileType.BARREL:
+        g.fillStyle(0x704720, 1);
+        g.fillEllipse(x + TS / 2, y + TS / 2, 14, 20);
+        g.lineStyle(2, 0x39220f, 1);
+        g.strokeEllipse(x + TS / 2, y + TS / 2, 14, 20);
+        g.lineBetween(x + TS / 2 - 6, y + 12, x + TS / 2 + 6, y + 12);
+        g.lineBetween(x + TS / 2 - 6, y + 20, x + TS / 2 + 6, y + 20);
+        break;
+      case TileType.BED:
+        g.fillStyle(0xe2dfcf, 1);
+        g.fillRect(x + 4, y + 5, TS - 8, TS - 10);
+        g.fillStyle(0x6a86b8, 1);
+        g.fillRect(x + 5, y + 12, TS - 10, TS - 8);
+        g.fillStyle(0xf7f2e2, 1);
+        g.fillRect(x + 6, y + 7, TS - 12, 5);
+        break;
+      case TileType.SIGN:
+        g.fillStyle(0x8f6a33, 1);
+        g.fillRect(x + 8, y + 8, TS - 16, 8);
+        g.fillStyle(0x5e4020, 1);
+        g.fillRect(x + TS / 2 - 2, y + 16, 4, 10);
+        break;
+      case TileType.FLOWER:
+        g.fillStyle(0x2b8f46, 1);
+        g.fillRect(x + TS / 2 - 1, y + 14, 2, 10);
+        g.fillStyle(0xd85d93, 1);
+        g.fillCircle(x + TS / 2, y + 12, 4);
+        g.fillStyle(0xf0d070, 1);
+        g.fillCircle(x + TS / 2, y + 12, 1.5);
+        break;
+      case TileType.TREE:
+      case TileType.TREE_TOP:
+        g.fillStyle(0x5f3816, 1);
+        g.fillRect(x + TS / 2 - 2, y + TS / 2, 4, 10);
+        g.fillStyle(tile === TileType.TREE ? 0x2f7a2f : 0x246324, 1);
+        g.fillCircle(x + TS / 2, y + 11, 9);
+        g.fillCircle(x + TS / 2 - 6, y + 14, 5);
+        g.fillCircle(x + TS / 2 + 6, y + 14, 5);
+        break;
       case TileType.COUCH:
         g.fillStyle(0x2d4a80, 1);
         g.fillRect(x + 2, y + 4, TS - 4, TS - 8);
@@ -307,7 +461,13 @@ export class OfficeScene extends Phaser.Scene {
     const accentColor = parseInt(agent.accentColor.replace("#", ""), 16);
 
     // Create pixel art texture
-    const texKey = createAgentTexture(this, agent.id as AgentRole, agent.color, agent.accentColor);
+    const texKey = createAgentTexture(
+      this,
+      agent.id,
+      agent.role,
+      agent.color,
+      agent.accentColor
+    );
 
     // Shadow glow behind sprite
     const shadow = this.add.arc(0, 4, 10, 0, 360, false, color, 0.3);
@@ -337,11 +497,12 @@ export class OfficeScene extends Phaser.Scene {
     container.setSize(hitW, hitH);
     container.setInteractive();
     container.on("pointerdown", () => {
-      this.events.emit(OFFICE_EVENTS.AGENT_CLICKED, agent.id);
+      this.events.emit(VILLAGE_EVENTS.AGENT_CLICKED, agent.id);
     });
 
     const state: AgentState = {
       id: agent.id,
+      role: agent.role,
       sprite: container,
       spriteImg,
       bubble: null,
@@ -364,6 +525,18 @@ export class OfficeScene extends Phaser.Scene {
     if (!state) {
       this.spawnAgent(agent);
       return;
+    }
+
+    if (state.role !== agent.role) {
+      const texKey = createAgentTexture(
+        this,
+        agent.id,
+        agent.role,
+        agent.color,
+        agent.accentColor
+      );
+      state.spriteImg.setTexture(texKey);
+      state.role = agent.role;
     }
 
     const start = this.findNearestAvailableTile(
@@ -420,7 +593,6 @@ export class OfficeScene extends Phaser.Scene {
   private stepAgent(state: AgentState) {
     const next = state.path[0];
     if (!next) return;
-    if (this.isTileOccupied(next, state.id)) return;
 
     state.path.shift();
 
@@ -441,7 +613,7 @@ export class OfficeScene extends Phaser.Scene {
         if (state.path.length === 0) {
           state.targetTile = state.tilePos;
         }
-        this.events.emit(OFFICE_EVENTS.AGENT_MOVED, state.id, state.tilePos);
+        this.events.emit(VILLAGE_EVENTS.AGENT_MOVED, state.id, state.tilePos);
       },
     });
   }

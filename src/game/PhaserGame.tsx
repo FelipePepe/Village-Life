@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type Phaser from "phaser";
-import { OFFICE_EVENTS } from "./scenes/OfficeScene";
+import { VILLAGE_EVENTS } from "./scenes/VillageScene";
 import { useVillageStore } from "@/store/villageStore";
 import { ROOM_ZONES } from "./utils/tilemap";
-import type { AgentRole, RoomId } from "@/types/agent";
+import type { RoomId } from "@/types/agent";
 
 function getRoomForTile(x: number, y: number): RoomId | null {
   const zone = ROOM_ZONES.find((entry) =>
@@ -25,7 +25,7 @@ type Props = {
 export function PhaserGame({ onAgentClick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
-  const sceneRef = useRef<import("./scenes/OfficeScene").OfficeScene | null>(null);
+  const sceneRef = useRef<import("./scenes/VillageScene").VillageScene | null>(null);
   const [ready, setReady] = useState(false);
 
   const agents = useVillageStore((s) => s.agents);
@@ -43,7 +43,7 @@ export function PhaserGame({ onAgentClick }: Props) {
     async function init() {
       try {
         const Phaser = await import("phaser");
-        const { OfficeScene } = await import("./scenes/OfficeScene");
+        const { VillageScene } = await import("./scenes/VillageScene");
 
         if (cancelled || !containerEl) {
           return;
@@ -51,8 +51,10 @@ export function PhaserGame({ onAgentClick }: Props) {
 
         containerEl.replaceChildren();
 
-        const scene = new OfficeScene();
-        scene.setAgentData(Object.values(useVillageStore.getState().agents));
+        const scene = new VillageScene();
+        const initialState = useVillageStore.getState();
+        scene.setAgentData(Object.values(initialState.agents));
+        scene.syncTiles(initialState.tiles, initialState.tilesVersion);
 
         game = new Phaser.Game({
           type: Phaser.CANVAS,
@@ -93,11 +95,11 @@ export function PhaserGame({ onAgentClick }: Props) {
           clearTimeout(readyTimeout);
 
           // scene.events is only available after the scene boots
-          scene.events.on(OFFICE_EVENTS.AGENT_CLICKED, (id: string) => {
+          scene.events.on(VILLAGE_EVENTS.AGENT_CLICKED, (id: string) => {
             onAgentClick?.(id);
           });
           scene.events.on(
-            OFFICE_EVENTS.AGENT_MOVED,
+            VILLAGE_EVENTS.AGENT_MOVED,
             (id: string, tilePos: { row: number; col: number }) => {
               const store = useVillageStore.getState();
               const agent = store.agents[id];
@@ -110,7 +112,7 @@ export function PhaserGame({ onAgentClick }: Props) {
               const resolvedRoom =
                 nextRoom ?? agent.targetRoom ?? agent.currentRoom;
 
-              store.updateAgent(id as AgentRole, {
+              store.updateAgent(id, {
                 position: { x: tilePos.col, y: tilePos.row },
                 currentRoom: arrived ? resolvedRoom : (nextRoom ?? agent.currentRoom),
               });
@@ -155,6 +157,14 @@ export function PhaserGame({ onAgentClick }: Props) {
     });
   }, [agents, ready]);
 
+  // ── Sync tile grid from store to Phaser ──────────────────────────
+  const tiles = useVillageStore((s) => s.tiles);
+  const tilesVersion = useVillageStore((s) => s.tilesVersion);
+  useEffect(() => {
+    if (!ready || !sceneRef.current) return;
+    sceneRef.current.syncTiles(tiles, tilesVersion);
+  }, [tiles, tilesVersion, ready]);
+
   // ── Pan on selectedAgent change ──────────────────────────────────
   const selectedAgent = useVillageStore((s) => s.selectedAgent);
   useEffect(() => {
@@ -165,7 +175,7 @@ export function PhaserGame({ onAgentClick }: Props) {
   if (initError) {
     return (
       <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-[#0a0a0a] text-[#ff4444] font-mono text-sm">
-        <span>Failed to initialize office</span>
+        <span>Failed to initialize village</span>
         <span className="text-xs text-white/40">{initError}</span>
       </div>
     );
@@ -180,7 +190,7 @@ export function PhaserGame({ onAgentClick }: Props) {
         <div className="absolute inset-0 flex items-center justify-center bg-[#0a0a0a] text-[#00ff88] font-mono text-sm">
           <div className="flex flex-col items-center gap-3">
             <div className="w-8 h-8 border-2 border-[#00ff88] border-t-transparent rounded-full animate-spin" />
-            Loading Office…
+            Loading village...
           </div>
         </div>
       )}

@@ -9,7 +9,7 @@ export default function Home() {
       fallback={<LoginPage />}
     >
       <div className="flex h-full w-full bg-[#0a0a0a] overflow-hidden">
-        <main className="flex-1 min-w-0 min-h-0 overflow-hidden">
+        <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
           <VillageSimulation />
         </main>
         <AgentHUD />

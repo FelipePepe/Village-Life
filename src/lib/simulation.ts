@@ -1,0 +1,3 @@
+export const TICK_INTERVAL_MS = 15_000;
+export const SIMULATION_MINUTES_PER_TICK = 15;
+export const SIMULATION_MINUTES_PER_YEAR = 30 * 24 * 60;

@@ -1,6 +1,37 @@
 import { z } from "zod";
 
 export const ROOM_IDS = ["plaza","tavern","blacksmith_shop","farm","market","church","inn","town_hall","guard_post","forest"] as const;
+export const SELECTABLE_ROLE_IDS = [
+  "blacksmith",
+  "innkeeper",
+  "farmer",
+  "guard",
+  "merchant",
+  "healer",
+  "mayor",
+  "baker",
+  "hunter",
+] as const;
+
+// ── Role assembly (Year 0) ────────────────────────────────────────────
+export const RoleAssignmentSchema = z.object({
+  agentId: z.string(),
+  role: z.enum(SELECTABLE_ROLE_IDS),
+  reasoning: z.string(),
+});
+
+export const GOVERNMENT_REGIMES = ["democracy", "monarchy", "autocracy"] as const;
+export type GovernmentRegime = (typeof GOVERNMENT_REGIMES)[number];
+
+export const RoleAssemblyOutputSchema = z.object({
+  summary: z.string(),
+  dialogue: z.array(z.object({ speaker: z.string(), line: z.string() })).min(2).max(20),
+  assignments: z.array(RoleAssignmentSchema).min(1),
+  regime: z.enum(GOVERNMENT_REGIMES).optional(),
+  taxRatePerHour: z.number().int().min(0).max(10).optional(),
+});
+
+export type RoleAssemblyOutput = z.infer<typeof RoleAssemblyOutputSchema>;
 
 // ── Plan ──────────────────────────────────────────────────────────────
 export const PlanTaskSchema = z.object({

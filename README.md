@@ -1,49 +1,71 @@
-# SDD Office 🏢
+# Village Life 🏘️
 
-> A generative agent simulation inspired by [Park et al. (2023)](https://arxiv.org/abs/2304.03442) — where SDD sub-agents (explore, spec, design, apply, verify…) live and work inside an interactive 8-bit office with a cafeteria, memory, planning, and reflection powered by LLMs.
+> A persistent medieval village simulation inspired by [Park et al. (2023)](https://arxiv.org/abs/2304.03442), where generative villagers live, work, remember, form households, pay taxes, raise descendants, and evolve over time.
 
 ## Overview
 
-Each SDD agent has:
-- 🧠 **Memory** — stores experiences and decisions in natural language
-- 📋 **Planning** — decides what task to work on next
-- 🪞 **Reflection** — synthesizes memories into higher-level insights
-- 🗣️ **Social behavior** — agents converse in the cafeteria, hallways, and desks
+The current project is no longer an office sim. The active product is a **village/world simulation** with:
+
+- **Persistent world state** in SQLite
+- **Server-owned ticks** exposed through `/api/world`
+- **Villager memory, plans, chat, and reflection** powered by the Copilot API
+- **Households, relationship edges, descendants, and life-stage progression**
+- **Tax policy and treasury actions** that affect the whole village
 
 ## Stack
 
-- **Frontend**: Next.js 15 + TypeScript + Tailwind CSS (8-bit pixel art office)
-- **Backend**: Next.js API Routes + LLM integration (OpenAI / Ollama)
-- **State**: Zustand for client, SQLite/JSON for agent memory
+- **Frontend**: Next.js 16 + TypeScript + Tailwind CSS + Phaser 4
+- **Backend**: App Router route handlers + GitHub Device Flow + Copilot-backed OpenAI client
+- **State**: Zustand on the client, canonical SQLite world state on the server
 
 ## Getting Started
 
 ```bash
 npm install
 npm run dev
+npm run lint
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
 
-## Branch Strategy (Gitflow)
+## Core Architecture
 
-| Branch | Purpose |
-|---|---|
-| `main` | Stable production releases |
-| `develop` | Integration branch — all features merge here |
-| `feature/*` | Individual features (`feature/office-map`, `feature/agent-memory`) |
-| `release/*` | Release preparation (`release/v1.0.0`) |
-| `hotfix/*` | Urgent production fixes |
+### Auth
+
+GitHub Device Flow is required before the simulation APIs can run.
+
+### Canonical world flow
 
 ```
-main ←── release/v* ←── develop ←── feature/*
-  ↑                                      │
-  └──────── hotfix/* ────────────────────┘
+client UI
+  -> GET /api/world
+  -> hydrate useVillageStore
+
+tick loop
+  -> POST /api/world { mode: "tick" }
+  -> advanceWorldTick()
+  -> persist updated snapshot
+  -> return canonical world snapshot
 ```
 
-## Contributing
+### World systems
 
-1. Branch off `develop`: `git checkout -b feature/my-feature develop`
-2. Commit with conventional commits: `feat:`, `fix:`, `chore:`, `docs:`
-3. Open PR targeting `develop`
-4. After review, merge with `--no-ff`
+- `src/server/world/db.ts` — SQLite bootstrap and WAL configuration
+- `src/server/world/schema.ts` — schema creation / incremental migration hygiene
+- `src/server/world/repository.ts` — snapshot load/save, tick advancement, restart catch-up, taxes, treasury, births, aging, and relationships
+- `src/store/villageStore.ts` — client projection of the canonical world
+
+## Key Features
+
+1. **Year 0 to established village** foundations
+2. **Home and household persistence**
+3. **Structured relationship graph**
+4. **Couples, families, births, and descendants**
+5. **Coming-of-age transitions with occupation paths**
+6. **Tax policy and treasury spending**
+7. **Phaser village rendering with room zones and pathfinding**
+
+## Notes
+
+- The repository name is still `sdd-office`, but the product domain is **village-life**.
+- Some legacy `office` file names remain for compatibility, but active behavior and docs should be interpreted in village terms.

@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { createCopilotClient } from "@/lib/copilotClient";
+import { invalidCopilotSessionResponse, isUnauthorizedCopilotError } from "@/lib/copilotAuth";
 import { normalizeChatOutput } from "@/lib/llmParsing";
 import { buildChatPrompt } from "@/lib/prompts";
 import { getAgentBase } from "@/lib/agents";
+import { loadWorldSnapshot } from "@/server/world/repository";
 import type { Agent } from "@/types/agent";
 
 export async function POST(req: NextRequest) {
@@ -26,28 +28,29 @@ export async function POST(req: NextRequest) {
       status2?: Agent["status"];
     };
 
-    const base1 = getAgentBase(body.agent1Id);
-    const base2 = getAgentBase(body.agent2Id);
+    const snapshot = loadWorldSnapshot();
+    const base1 = snapshot.agents[body.agent1Id] ?? getAgentBase(body.agent1Id);
+    const base2 = snapshot.agents[body.agent2Id] ?? getAgentBase(body.agent2Id);
     if (!base1 || !base2) {
       return NextResponse.json({ error: "Unknown agentId" }, { status: 400 });
     }
 
     const agent1: Agent = {
       ...base1,
-      memories: body.memories1 ?? [],
+      memories: body.memories1 ?? base1.memories,
       ...(body.personaNote1 !== undefined && { personaNote: body.personaNote1 }),
       ...(body.currentRoom1 && { currentRoom: body.currentRoom1 }),
       ...(body.status1 && { status: body.status1 }),
     };
     const agent2: Agent = {
       ...base2,
-      memories: body.memories2 ?? [],
+      memories: body.memories2 ?? base2.memories,
       ...(body.personaNote2 !== undefined && { personaNote: body.personaNote2 }),
       ...(body.currentRoom2 && { currentRoom: body.currentRoom2 }),
       ...(body.status2 && { status: body.status2 }),
     };
 
-    const prompt = buildChatPrompt(agent1, agent2);
+    const prompt = buildChatPrompt(agent1, agent2, snapshot);
 
     const client = createCopilotClient(session.accessToken!);
     const completion = await client.chat.completions.create({
@@ -63,8 +66,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid LLM response" }, { status: 502 });
     }
 
-    return NextResponse.json(parsed);
+    return NextResponse.json({
+      ...parsed,
+      tokensUsed: completion.usage?.total_tokens ?? 0,
+    });
   } catch (err) {
+    if (isUnauthorizedCopilotError(err)) {
+      console.error("[/api/agent/chat] Copilot authentication failed:", err);
+      return invalidCopilotSessionResponse();
+    }
+
     console.error("[/api/agent/chat]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

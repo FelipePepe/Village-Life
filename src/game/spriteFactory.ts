@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import type { AgentRole } from "@/types/agent";
+import type { AgentId, AgentRole } from "@/types/agent";
 
 // ── Palette ───────────────────────────────────────────────────────────
 const SK = "#f5c09a"; // skin
@@ -150,11 +150,12 @@ export const SPRITE_SCALE = 2.5;
 
 export function createAgentTexture(
   scene: Phaser.Scene,
-  agentId: AgentRole,
+  agentId: AgentId,
+  role: AgentRole | null,
   primaryColor: string,
   accentColor: string
 ): string {
-  const key = `agent-sprite-${agentId}`;
+  const key = `agent-sprite-${agentId}-${role ?? "none"}`;
 
   if (scene.textures.exists(key)) return key;
 
@@ -175,8 +176,8 @@ export function createAgentTexture(
     }
   }
 
-  // Draw role accessory
-  const acc = ACCESSORIES[agentId] ?? [];
+  // Draw role accessory (only if a role has been chosen)
+  const acc = role ? ACCESSORIES[role] ?? [] : [];
   for (const [col, row, c] of acc) {
     if (!c) continue;
     ctx.fillStyle = c === "A" ? accentColor : c === "P" ? primaryColor : c;

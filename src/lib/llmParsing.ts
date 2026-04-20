@@ -2,10 +2,13 @@ import {
   ChatOutputSchema,
   PlayerChatOutputSchema,
   PlanOutputSchema,
+  RoleAssemblyOutputSchema,
   ROOM_IDS,
+  SELECTABLE_ROLE_IDS,
   type ChatOutput,
   type PlayerChatOutput,
   type PlanOutput,
+  type RoleAssemblyOutput,
 } from "@/lib/schemas";
 import type { RoomId } from "@/types/agent";
 
@@ -141,6 +144,39 @@ export function normalizeChatOutput(raw: string): ChatOutput | null {
   };
 
   const parsed = ChatOutputSchema.safeParse(normalized);
+  return parsed.success ? parsed.data : null;
+}
+
+export function normalizeRoleAssemblyOutput(raw: string): RoleAssemblyOutput | null {
+  const record = parseJsonRecord(raw);
+  if (!record) return null;
+
+  const dialogueSource = [record.dialogue, record.lines, record.messages].find(Array.isArray);
+  const dialogue = (dialogueSource ?? [])
+    .map(normalizeDialogueEntry)
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+    .slice(0, 20);
+
+  const assignmentsSource = [record.assignments, record.roles, record.decisions].find(Array.isArray);
+  const assignments = (assignmentsSource ?? [])
+    .map((entry) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+      const rec = entry as JsonRecord;
+      const agentId = asString(rec.agentId) ?? asString(rec.id) ?? asString(rec.agent);
+      const roleRaw = asString(rec.role) ?? asString(rec.trade) ?? asString(rec.job);
+      const role = roleRaw ? SELECTABLE_ROLE_IDS.find((r) => r === roleRaw.toLowerCase()) : undefined;
+      const reasoning = asString(rec.reasoning) ?? asString(rec.reason) ?? asString(rec.why) ?? "";
+      return agentId && role ? { agentId, role, reasoning } : null;
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+  const normalized = {
+    summary: asString(record.summary) ?? asString(record.description) ?? "La asamblea reparte los oficios de la aldea.",
+    dialogue,
+    assignments,
+  };
+
+  const parsed = RoleAssemblyOutputSchema.safeParse(normalized);
   return parsed.success ? parsed.data : null;
 }
 

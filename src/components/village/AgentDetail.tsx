@@ -1,10 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { summarizeAgentGrowth } from "@/lib/agentGrowth";
+import { useAuth } from "@/hooks/useAuth";
+import { getRecentSocialMemories } from "@/lib/socialContext";
 import { useVillageStore } from "@/store/villageStore";
 import { createObservation } from "@/lib/memoryStream";
 import { getActionPosition } from "@/lib/movement";
-import type { Agent, AgentRole, AgentStatus, Memory, PlayerChatMessage, RoomId } from "@/types/agent";
+import type { Agent, AgentId, AgentStatus, Memory, PlayerChatMessage, RoomId } from "@/types/agent";
+import type { GovernmentRegime } from "@/types/world";
 
 // ── Status badge ─────────────────────────────────────────────────────
 const STATUS_CONFIG: Record<
@@ -51,6 +55,8 @@ const MANUAL_MOVE_ROOMS: { room: RoomId; label: string }[] = [
   { room: "forest", label: "Bosque" },
   { room: "guard_post", label: "Guardia" },
   { room: "blacksmith_shop", label: "Herreria" },
+  { room: "housing_north", label: "Barrio Norte" },
+  { room: "housing_south", label: "Barrio Sur" },
 ];
 
 // ── Memory entry ─────────────────────────────────────────────────────
@@ -90,6 +96,329 @@ function MemoryEntry({ memory }: { memory: Memory }) {
           <span className="text-[9px] text-slate-600">{timeStr}</span>
           {importanceDots(memory.importance)}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Economy ──────────────────────────────────────────────────────────
+function EconomyPanel({ agent }: { agent: Agent }) {
+  const hungerPct = Math.min(100, Math.max(0, agent.hunger));
+  const hungerColor =
+    agent.hunger >= 80 ? "bg-red-500" :
+    agent.hunger >= 50 ? "bg-orange-400" :
+    "bg-emerald-500";
+  const hungerLabel =
+    agent.hunger >= 95 ? "Hambriento" :
+    agent.hunger >= 80 ? "Muy hambriento" :
+    agent.hunger >= 50 ? "Con apetito" :
+    "Saciado";
+
+  return (
+    <div className="space-y-2">
+      <div className="flex justify-between text-[10px]">
+        <span className="text-slate-400">Monedas</span>
+        <span className="text-amber-300 font-mono">{agent.money}</span>
+      </div>
+      <div className="space-y-1">
+        <div className="flex justify-between text-[10px]">
+          <span className="text-slate-400">Hambre</span>
+          <span className="text-slate-200 font-mono">{hungerLabel} ({Math.round(agent.hunger)})</span>
+        </div>
+        <div className="h-1.5 bg-slate-700 rounded-full overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-700 ${hungerColor}`}
+            style={{ width: `${hungerPct}%` }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TreasuryPanel() {
+  const { requestReauth } = useAuth();
+  const treasuryBalance = useVillageStore((s) => s.treasuryBalance);
+  const laborTaxPerHour = useVillageStore((s) => s.laborTaxPerHour);
+  const regime = useVillageStore((s) => s.regime);
+  const setTaxPolicy = useVillageStore((s) => s.setTaxPolicy);
+  const hydrateWorld = useVillageStore((s) => s.hydrateWorld);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function updatePolicy(patch: { laborTaxPerHour?: number; regime?: GovernmentRegime }) {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+
+    try {
+      const response = await fetch("/api/world/tax-policy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+
+      const data = await response.json() as {
+        error?: string;
+        laborTaxPerHour?: number;
+        treasuryBalance?: number;
+        regime?: GovernmentRegime;
+      };
+
+      if (response.status === 401) {
+        requestReauth(data.error ?? "Tu sesión ya no es válida. Inicia una nueva sesión.");
+        return;
+      }
+
+      if (!response.ok) {
+        setError(data.error ?? "No se pudo actualizar la politica fiscal.");
+        return;
+      }
+
+      setTaxPolicy({
+        laborTaxPerHour: data.laborTaxPerHour,
+        treasuryBalance: data.treasuryBalance,
+        regime: data.regime,
+      });
+    } catch (err) {
+      console.error("[TreasuryPanel] failed to update policy", err);
+      setError("No se pudo actualizar la politica fiscal.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function triggerTreasuryAction(action: "communal_meal" | "guard_patrol_fund") {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+
+    try {
+      const response = await fetch("/api/world/treasury-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+
+      const data = await response.json() as {
+        error?: string;
+        snapshot?: import("@/types/world").WorldSnapshot;
+      };
+
+      if (response.status === 401) {
+        requestReauth(data.error ?? "Tu sesión ya no es válida. Inicia una nueva sesión.");
+        return;
+      }
+
+      if (!response.ok || !data.snapshot) {
+        setError(data.error ?? "No se pudo ejecutar la accion del tesoro.");
+        return;
+      }
+
+      hydrateWorld(data.snapshot);
+    } catch (err) {
+      console.error("[TreasuryPanel] failed to run treasury action", err);
+      setError("No se pudo ejecutar la accion del tesoro.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex justify-between text-[10px]">
+        <span className="text-slate-400">Tesoro</span>
+        <span className="text-emerald-300 font-mono">{treasuryBalance}</span>
+      </div>
+      <div className="flex justify-between text-[10px]">
+        <span className="text-slate-400">Impuesto/hora</span>
+        <span className="text-slate-200 font-mono">{laborTaxPerHour}</span>
+      </div>
+      <div className="flex justify-between text-[10px]">
+        <span className="text-slate-400">Regimen</span>
+        <span className="text-slate-200 font-mono uppercase">{regime}</span>
+      </div>
+      <div className="space-y-1 pt-1">
+        <div className="text-[10px] text-slate-400">Fiscalidad</div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={saving || laborTaxPerHour <= 0}
+            onClick={() => updatePolicy({ laborTaxPerHour: laborTaxPerHour - 1 })}
+            className="rounded border border-slate-600 px-2 py-1 text-[10px] font-mono text-slate-200 disabled:opacity-40"
+          >
+            - impuesto
+          </button>
+          <button
+            type="button"
+            disabled={saving || laborTaxPerHour >= 8}
+            onClick={() => updatePolicy({ laborTaxPerHour: laborTaxPerHour + 1 })}
+            className="rounded border border-slate-600 px-2 py-1 text-[10px] font-mono text-slate-200 disabled:opacity-40"
+          >
+            + impuesto
+          </button>
+        </div>
+      </div>
+      <div className="space-y-1 pt-1">
+        <div className="text-[10px] text-slate-400">Gobierno</div>
+        <div className="flex flex-wrap gap-2">
+          {(["democracy", "monarchy", "autocracy"] as const).map((nextRegime) => (
+            <button
+              key={nextRegime}
+              type="button"
+              disabled={saving || regime === nextRegime}
+              onClick={() => updatePolicy({ regime: nextRegime })}
+              className={`rounded border px-2 py-1 text-[10px] font-mono disabled:opacity-40 ${
+                regime === nextRegime
+                  ? "border-amber-400/40 bg-amber-500/15 text-amber-100"
+                  : "border-slate-600 text-slate-200"
+              }`}
+            >
+              {nextRegime}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-1 pt-1">
+        <div className="text-[10px] text-slate-400">Gasto publico</div>
+        <button
+          type="button"
+          disabled={saving || treasuryBalance < 25}
+          onClick={() => triggerTreasuryAction("communal_meal")}
+          className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[10px] font-mono text-emerald-100 disabled:opacity-40"
+        >
+          Banquete comunal (-25)
+        </button>
+        <button
+          type="button"
+          disabled={saving || treasuryBalance < 18}
+          onClick={() => triggerTreasuryAction("guard_patrol_fund")}
+          className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-1 text-[10px] font-mono text-cyan-100 disabled:opacity-40"
+        >
+          Fondo de patrulla (-18)
+        </button>
+      </div>
+      {error && (
+        <p className="text-[10px] text-rose-300">{error}</p>
+      )}
+    </div>
+  );
+}
+
+function LineagePanel({ agent }: { agent: Agent }) {
+  const agents = useVillageStore((s) => s.agents);
+  const buildings = useVillageStore((s) => s.buildings);
+  const households = useVillageStore((s) => s.households);
+  const relationshipEdges = useVillageStore((s) => s.relationshipEdges);
+  const home = agent.homeId ? buildings[agent.homeId] : null;
+  const household = agent.householdId ? households[agent.householdId] : null;
+  const relevantEdges = Object.values(relationshipEdges).filter(
+    (edge) => edge.agentA === agent.id || edge.agentB === agent.id
+  );
+  const relationCount = relevantEdges.length;
+  const strongestBond = [...relevantEdges].sort(
+    (a, b) => b.affinity + b.trust + b.attraction - (a.affinity + a.trust + a.attraction)
+  )[0];
+  const bondOtherId =
+    strongestBond?.agentA === agent.id ? strongestBond.agentB : strongestBond?.agentA;
+  const householdMembers = (household?.memberIds ?? [])
+    .map((memberId) => agents[memberId]?.name)
+    .filter(Boolean)
+    .join(", ");
+  const children = (agent.childIds ?? [])
+    .map((childId) => agents[childId]?.name)
+    .filter(Boolean)
+    .join(", ");
+  const parents = (agent.parentIds ?? [])
+    .map((parentId) => agents[parentId]?.name)
+    .filter(Boolean)
+    .join(", ");
+  const growthSummary = summarizeAgentGrowth(agent);
+  const topBonds = [...relevantEdges]
+    .sort((a, b) => b.affinity + b.trust + b.attraction - (a.affinity + a.trust + a.attraction))
+    .slice(0, 3)
+    .map((edge) => ({
+      id: edge.id,
+      otherId: edge.agentA === agent.id ? edge.agentB : edge.agentA,
+      kind: edge.relationshipKind,
+      score: edge.affinity + edge.trust + edge.attraction + edge.kinship - edge.rivalry,
+    }));
+  const socialMemories = getRecentSocialMemories(agent, { agents, households, buildings, relationshipEdges }, 4);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex justify-between text-[10px]">
+        <span className="text-slate-400">Edad</span>
+        <span className="text-slate-200 font-mono">{agent.ageYears ?? "?"}</span>
+      </div>
+      <div className="flex justify-between text-[10px]">
+        <span className="text-slate-400">Etapa</span>
+        <span className="text-slate-200 font-mono">{agent.lifeStage ?? "?"}</span>
+      </div>
+      <div className="flex justify-between text-[10px]">
+        <span className="text-slate-400">Hogar</span>
+        <span className="text-slate-200 font-mono">{home?.label ?? "Sin casa"}</span>
+      </div>
+      <div className="flex justify-between text-[10px]">
+        <span className="text-slate-400">Unidad domestica</span>
+        <span className="text-slate-200 font-mono">{household?.memberIds.length ?? 0}</span>
+      </div>
+      <div className="flex justify-between gap-3 text-[10px]">
+        <span className="text-slate-400">Pareja</span>
+        <span className="text-right text-slate-200 font-mono">{agent.partnerId ? agents[agent.partnerId]?.name ?? agent.partnerId : "Nadie"}</span>
+      </div>
+      <div className="flex justify-between gap-3 text-[10px]">
+        <span className="text-slate-400">Padres</span>
+        <span className="text-right text-slate-200 font-mono">{parents || "Sin registrar"}</span>
+      </div>
+      <div className="flex justify-between gap-3 text-[10px]">
+        <span className="text-slate-400">Descendencia</span>
+        <span className="text-right text-slate-200 font-mono">{children || "Sin hijos"}</span>
+      </div>
+      <div className="flex justify-between gap-3 text-[10px]">
+        <span className="text-slate-400">Casa</span>
+        <span className="text-right text-slate-200 font-mono">{householdMembers || "Sin convivientes"}</span>
+      </div>
+      <div className="flex justify-between text-[10px]">
+        <span className="text-slate-400">Vinculos</span>
+        <span className="text-slate-200 font-mono">{relationCount}</span>
+      </div>
+      <div className="flex justify-between gap-3 text-[10px]">
+        <span className="text-slate-400">Trayectoria</span>
+        <span className="text-right text-slate-200 font-mono">{growthSummary}</span>
+      </div>
+      <div className="flex justify-between gap-3 text-[10px]">
+        <span className="text-slate-400">Lazo mayor</span>
+        <span className="text-right text-slate-200 font-mono">
+          {bondOtherId ? `${agents[bondOtherId]?.name ?? bondOtherId} · ${strongestBond.relationshipKind}` : "Ninguno"}
+        </span>
+      </div>
+      <div className="space-y-1 pt-2">
+        <div className="text-[9px] font-mono uppercase tracking-widest text-slate-500">Lazos fuertes</div>
+        {topBonds.length === 0 ? (
+          <p className="text-[10px] text-slate-600 italic">Sin relaciones destacadas</p>
+        ) : (
+          topBonds.map((bond) => (
+            <div key={bond.id} className="flex justify-between gap-3 text-[10px]">
+              <span className="text-slate-300">{agents[bond.otherId]?.name ?? bond.otherId}</span>
+              <span className="text-right font-mono text-slate-400">
+                {bond.kind} · {bond.score}
+              </span>
+            </div>
+          ))
+        )}
+      </div>
+      <div className="space-y-1 pt-2">
+        <div className="text-[9px] font-mono uppercase tracking-widest text-slate-500">Memoria social</div>
+        {socialMemories.length === 0 ? (
+          <p className="text-[10px] text-slate-600 italic">Sin recuerdos sociales recientes</p>
+        ) : (
+          socialMemories.map((memory) => (
+            <div key={memory.id} className="rounded-md border border-slate-800 bg-slate-950/50 px-2 py-1.5">
+              <p className="text-[10px] leading-tight text-slate-300">{memory.content}</p>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );
@@ -155,10 +484,13 @@ function createChatMessage(role: PlayerChatMessage["role"], content: string): Pl
   };
 }
 
+const EMPTY_CHAT_HISTORY: PlayerChatMessage[] = [];
+
 // ── Main component ────────────────────────────────────────────────────
-export function AgentDetail({ agentId, onBack }: { agentId: AgentRole; onBack: () => void }) {
+export function AgentDetail({ agentId, onBack }: { agentId: AgentId; onBack: () => void }) {
+  const { requestReauth } = useAuth();
   const agent = useVillageStore((s) => s.agents[agentId]);
-  const chatHistory = useVillageStore((s) => s.chatHistory[agentId]);
+  const chatHistory = useVillageStore((s) => s.chatHistory[agentId] ?? EMPTY_CHAT_HISTORY);
   const appendChatMessage = useVillageStore((s) => s.appendChatMessage);
   const addMemory = useVillageStore((s) => s.addMemory);
   const updateRelationship = useVillageStore((s) => s.updateRelationship);
@@ -280,6 +612,11 @@ export function AgentDetail({ agentId, onBack }: { agentId: AgentRole; onBack: (
         };
       };
 
+      if (response.status === 401) {
+        requestReauth(data.error ?? "Tu sesión ya no es válida. Inicia una nueva sesión.");
+        return;
+      }
+
       if (!response.ok || !data.reply) {
         setChatError(data.error ?? "The villager did not answer.");
         return;
@@ -359,6 +696,21 @@ export function AgentDetail({ agentId, onBack }: { agentId: AgentRole; onBack: (
 
       {/* Scrollable body */}
       <div className="flex-1 overflow-y-auto p-3 space-y-4">
+        {/* Economy */}
+        <Section title="Economía">
+          <EconomyPanel agent={agent} />
+        </Section>
+
+        <Section title="Linaje">
+          <LineagePanel agent={agent} />
+        </Section>
+
+        {agent.id === "mayor" && (
+          <Section title="Tesoro">
+            <TreasuryPanel />
+          </Section>
+        )}
+
         {/* Token usage */}
         <Section title="Usage">
           <TokenBar agent={agent} />
